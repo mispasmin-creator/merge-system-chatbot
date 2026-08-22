@@ -24,6 +24,8 @@ import { checkIpRateLimit, checkUserRateLimit } from "./limits/rateLimit.js";
 import { reserveBudget, debitActualUsage, BudgetExhaustedError } from "./limits/budget.js";
 import { encodeSseEvent, encodeSseHeartbeat, SSE_HEADERS } from "./chat/sse.js";
 import type { Scope } from "./scope/resolveScope.js";
+import { createHash } from "node:crypto";
+import path from "node:path";
 
 export interface AppDeps {
   env: Env;
@@ -66,6 +68,51 @@ export function buildApp(deps: AppDeps) {
     } catch (err) {
       return c.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, 503);
     }
+  });
+
+  // Widget serving — two-tier per CLAUDE.md §"The widget": a stable ~700B
+  // bootstrap the frontend's <script src> never needs to change, plus
+  // immutable hashed assets it dynamically imports. No auth here — this is
+  // public static JS, same as any other script the frontend would load.
+  const EMBED_DIR = path.join(import.meta.dir, "..", "public", "embed");
+
+  app.get("/embed/v1/widget.js", async (c) => {
+    const filePath = path.join(EMBED_DIR, "widget.js");
+    const file = Bun.file(filePath);
+    if (!(await file.exists())) return c.text("Not found", 404);
+    const buf = await file.arrayBuffer();
+    const etag = createHash("sha256").update(Buffer.from(buf)).digest("hex").slice(0, 16);
+
+    if (c.req.header("If-None-Match") === etag) {
+      return new Response(null, { status: 304 });
+    }
+    return new Response(buf, {
+      headers: {
+        "Content-Type": "application/javascript; charset=utf-8",
+        "Cache-Control": "no-cache, must-revalidate",
+        ETag: etag,
+      },
+    });
+  });
+
+  app.get("/embed/assets/*", async (c) => {
+    const rel = c.req.path.replace("/embed/assets/", "");
+    // Reject any path escaping the assets directory (defense in depth — Bun's
+    // path.join below would already normalize `..` segments, but an explicit
+    // check keeps the intent obvious and fails closed if that assumption ever changes).
+    if (rel.includes("..") || rel.includes("\0")) return c.text("Not found", 404);
+
+    const filePath = path.join(EMBED_DIR, "assets", rel);
+    const file = Bun.file(filePath);
+    if (!(await file.exists())) return c.text("Not found", 404);
+
+    const contentType = rel.endsWith(".js") ? "application/javascript; charset=utf-8" : "application/octet-stream";
+    return new Response(await file.arrayBuffer(), {
+      headers: {
+        "Content-Type": contentType,
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+    });
   });
 
   const auth = requireAuth({

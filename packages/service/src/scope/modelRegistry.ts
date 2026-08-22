@@ -157,7 +157,12 @@ export const MODEL_REGISTRY: Record<string, ModelPolicy> = {
   ProductionSemiActualRun: RELATION(["semiJobCard", "semiOrder"], "firmName"),
   ProductionSemiActualMaterial: RELATION(["semiActualRun", "semiJobCard", "semiOrder"], "firmName"),
   ProductionCrushingItem: { strategy: "unscopable", policy: "global_with_caveat", allowedColumns: ["inputProductName"], note: "Global crushing-input catalogue (production_crushing_items) — no firm column anywhere in its relation graph." },
-  ProductionCrushingRun: RELATION(["semiActualRun", "semiJobCard", "semiOrder"], "firmName"),
+  // Upgraded from a relation chain to direct — the backend added a firmName
+  // column here (migration 20260821120000_add_crushing_run_firm_name,
+  // confirmed via the vendor-erp-schema.sh drift check). The relation path
+  // still works as a fallback in principle, but the direct column is the
+  // authoritative source now that it's populated by the app itself.
+  ProductionCrushingRun: DIRECT_MAP("firmName"),
   ProductionCrushingOutput: RELATION(["crushingRun", "semiActualRun", "semiJobCard", "semiOrder"], "firmName"),
   ProductionKyc: { strategy: "unscopable", policy: "global_with_caveat", allowedColumns: ["productName", "alumina", "iron", "bd", "ap"], note: "Product spec/price reference table — not per-firm data, not customer KYC." },
   ProductionMaster: DIRECT_MAP("firmName"), // legacy-style map observed on ProductionMaster specifically

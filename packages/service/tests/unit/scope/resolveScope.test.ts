@@ -39,6 +39,22 @@ describe("resolveScope — page_access encodings", () => {
     expect(scope.isAdmin).toBe(true);
   });
 
+  test('role "super_admin" (underscore — the backend\'s real 3-tier spelling) → isAdmin', () => {
+    // The backend now assigns 'super_admin' as a genuine third tier (see
+    // normalizeExplicitRole in master-system-backend's userController.js),
+    // but the vendored frontend parser only recognizes "super admin" (a
+    // space). resolveScope must normalize this itself so a real super_admin
+    // user isn't silently under-scoped.
+    const scope = resolveScope(login({ role: "super_admin", page_access: null, firm_name: "all" }));
+    expect(scope.isAdmin).toBe(true);
+    expect(scope.firms.size).toBe(9);
+  });
+
+  test('role "SUPER-ADMIN" (any case/separator variant) → isAdmin', () => {
+    const scope = resolveScope(login({ role: "SUPER-ADMIN", page_access: null, firm_name: "all" }));
+    expect(scope.isAdmin).toBe(true);
+  });
+
   test('page_access "viewonly" does NOT grant every firm — divergence #1', () => {
     const scope = resolveScope(login({ page_access: "viewonly", firm_name: "Purab" }));
     expect(scope.isViewOnly).toBe(true);

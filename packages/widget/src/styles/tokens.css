@@ -1,0 +1,42 @@
+/**
+ * CSS custom properties DO inherit through the shadow boundary (CLAUDE.md's
+ * correction to the original brief) — what does NOT cross is selector
+ * matching (`.dark` on documentElement can't be matched from inside the
+ * shadow root). So we consume the host's LIVE tokens with literal fallbacks,
+ * which gives free, instant light/dark switching with zero JS, since the
+ * host already flips --brand/--card/--foreground/--border on `.dark`
+ * (app/globals.css:104-136).
+ */
+:host {
+  --c-brand: var(--brand, #2fa36b);
+  --c-brand-dark: var(--brand-dark, #268a59);
+  --c-brand-deep: var(--brand-deep, #1b5e41);
+  --c-brand-soft: var(--brand-soft, #d9f2e4);
+  --c-brand-faint: var(--brand-faint, #e8f4ec);
+  --c-background: var(--background, #ffffff);
+  --c-foreground: var(--foreground, #1a2b22);
+  --c-card: var(--card, #ffffff);
+  --c-card-foreground: var(--card-foreground, #1a2b22);
+  --c-popover: var(--popover, #ffffff);
+  --c-muted: var(--muted, #f2f6f3);
+  --c-muted-foreground: var(--muted-foreground, #6b7a72);
+  --c-border: var(--border, #e4ebe6);
+  --c-input: var(--input, #dfe8e2);
+  --c-ring: var(--ring, var(--c-brand));
+  --c-destructive: var(--destructive, #dc2626);
+  --c-radius: var(--radius, 1rem);
+
+  all: initial;
+  contain: layout style;
+  position: fixed;
+  z-index: 150;
+  bottom: 0;
+  right: 0;
+  inset-inline-start: auto;
+  pointer-events: none;
+  font-family: var(--font-geist-sans), "Noto Sans Devanagari", "Nirmala UI", ui-sans-serif, system-ui, sans-serif;
+}
+
+:host * {
+  box-sizing: border-box;
+}

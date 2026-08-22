@@ -6,6 +6,8 @@ node_modules/
 .claude/
 
 packages/service/generated/
+packages/service/public/embed/widget.js
+packages/service/public/embed/assets/
 packages/widget/dist/
 packages/report-kit/dist/
 
