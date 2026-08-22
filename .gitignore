@@ -1,0 +1,25 @@
+node_modules/
+.env
+.env.local
+!.env.example
+
+.claude/
+
+packages/service/generated/
+packages/widget/dist/
+packages/report-kit/dist/
+
+# Fonts are downloaded per packages/report-kit/src/assets/fonts/README.md,
+# not committed as binaries.
+packages/report-kit/src/assets/fonts/*.ttf
+packages/report-kit/src/assets/*.jpeg
+packages/report-kit/src/assets/*.jpg
+packages/report-kit/src/assets/*.png
+
+*.log
+.DS_Store
+dist/
+build/
+coverage/
+
+bun.lockb

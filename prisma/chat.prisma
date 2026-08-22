@@ -1,0 +1,230 @@
+// Chat/conversation/audit data OWNED by this service. Lives in a SEPARATE database
+// (see sql/02-chatbot-db.sql) from the ERP database, migrated by chatbot_rw only.
+// This schema must never reference or foreign-key into ERP tables — loginId below is
+// a plain Int mirroring `login.id` in the OTHER database, not a Prisma relation.
+
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../packages/service/generated/chat-client"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("CHAT_DATABASE_URL")
+}
+
+model Conversation {
+  id            String    @id @default(cuid())
+  loginId       Int
+  title         String?
+  languagePref  String    @default("auto") // auto | en | hi | hinglish
+  summary       String?
+  createdAt     DateTime  @default(now())
+  lastMessageAt DateTime  @default(now())
+  archivedAt    DateTime?
+
+  messages Message[]
+
+  @@index([loginId, lastMessageAt])
+  @@map("conversations")
+}
+
+model Message {
+  id              String   @id @default(cuid())
+  conversationId  String
+  role            String   // user | assistant | system
+  content         String
+  contentRedacted String?  // sanitized copy safe for low-privilege log viewers
+  language        String?
+  model           String?
+  tokensIn        Int?
+  tokensOut       Int?
+  latencyMs       Int?
+  finishReason    String?
+  createdAt       DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  toolCalls    ToolCall[]
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model ToolCall {
+  id               String   @id @default(cuid())
+  messageId        String
+  name             String
+  argsJson         String   // redacted of free text before storage
+  rowCount         Int?
+  truncated        Boolean  @default(false)
+  durationMs       Int?
+  firmPredicateJson String? // the ACTUAL predicate applied — the single most important audit field
+  errorCode        String?
+  createdAt        DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@index([name, createdAt])
+  @@map("tool_calls")
+}
+
+model AuditEvent {
+  id           String   @id @default(cuid())
+  loginId      Int?
+  conversationId String?
+  kind         String   // scope_violation | injection_attempt | classifier_verdict | refusal | budget_rejection | ...
+  detailJson   String
+  createdAt    DateTime @default(now())
+
+  @@index([kind, createdAt])
+  @@index([loginId, createdAt])
+  @@map("audit_events")
+}
+
+model ScopeSnapshot {
+  id           String   @id @default(cuid())
+  loginId      Int
+  hash         String
+  resolvedJson String
+  capturedAt   DateTime @default(now())
+
+  @@unique([loginId, hash])
+  @@map("scope_snapshots")
+}
+
+model UsageCounter {
+  loginId     Int
+  day         String // YYYY-MM-DD, IST
+  requests    Int    @default(0)
+  tokensIn    Int    @default(0)
+  tokensOut   Int    @default(0)
+  costMicros  BigInt @default(0)
+
+  @@id([loginId, day])
+  @@map("usage_counters")
+}
+
+model GlossaryEntry {
+  id          String   @id @default(cuid())
+  kind        String   // intent_phrase | term_alias | firm_alias
+  phrase      String
+  canonical   String
+  metaJson    String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([kind, active])
+  @@map("glossary_entries")
+}
+
+model FirmAlias {
+  id            String   @id @default(cuid())
+  canonicalFirm String   // one of the 9 canonical names
+  matchValue    String
+  matchMode     String   @default("equals_insensitive") // equals_insensitive | contains_insensitive (review-gated)
+  approved      Boolean  @default(false) // proposals from the census NEVER auto-activate
+  proposedBy    String?  // 'firm_census_job' | a username
+  createdAt     DateTime @default(now())
+
+  @@unique([canonicalFirm, matchValue])
+  @@map("firm_aliases")
+}
+
+model FirmValueCensus {
+  id           String   @id @default(cuid())
+  tableName    String
+  columnName   String
+  rawValue     String
+  rowCount     Int
+  matchedFirm  String?  // null = unmapped, excluded from answers, alerted
+  observedAt   DateTime @default(now())
+
+  @@unique([tableName, columnName, rawValue])
+  @@map("firm_value_census")
+}
+
+model UnresolvedTerm {
+  id         String   @id @default(cuid())
+  phrase     String
+  language   String?
+  occurredAt DateTime @default(now())
+  conversationId String?
+
+  @@index([phrase])
+  @@map("unresolved_terms")
+}
+
+model ReportArtifact {
+  id          String    @id @default(cuid()) // ULID recommended at generation time
+  loginId     Int
+  archetype   String
+  title       String
+  format      String    // pdf | xlsx | csv
+  rowCount    Int
+  payload     Bytes
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  downloadLog String?   // JSON array of {at, byLoginId}
+
+  @@index([loginId, createdAt])
+  @@map("report_artifacts")
+}
+
+model EvalCase {
+  id               String   @id @default(cuid())
+  question         String
+  language         String
+  persona          String
+  expectedToolsJson    String
+  forbiddenToolsJson   String?
+  expectedFactsJson    String?
+  expectedRefusal      Boolean  @default(false)
+  expectedDeepLinkJson String?
+  createdAt        DateTime @default(now())
+
+  results EvalResult[]
+
+  @@map("eval_cases")
+}
+
+model EvalRun {
+  id        String   @id @default(cuid())
+  gitSha    String?
+  promptVersion String?
+  startedAt DateTime @default(now())
+  finishedAt DateTime?
+
+  results EvalResult[]
+
+  @@map("eval_runs")
+}
+
+model EvalResult {
+  id           String   @id @default(cuid())
+  runId        String
+  caseId       String
+  toolChoiceF1 Float?
+  grounded     Boolean?
+  factRecall   Float?
+  languageOk   Boolean?
+  deepLinkOk   Boolean?
+  judgeScore   Float?   // advisory only, never a CI gate
+  raw          String?
+
+  run  EvalRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  case EvalCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([runId])
+  @@map("eval_results")
+}
+
+model Denylist {
+  loginId    Int      @id
+  reason     String?
+  createdAt  DateTime @default(now())
+
+  @@map("denylist")
+}

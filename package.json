@@ -1,0 +1,29 @@
+{
+  "name": "master-system-chatbot",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:service": "bun --filter service dev",
+    "dev:widget": "bun --filter widget dev",
+    "build:widget": "bun --filter widget build",
+    "test": "bun test",
+    "test:unit": "bun test packages/service/tests/unit",
+    "test:contract": "bun test packages/service/tests/contract",
+    "test:leak": "bun test packages/service/tests/leak",
+    "test:injection": "bun test packages/service/tests/injection",
+    "typecheck": "bun run --filter '*' typecheck",
+    "lint:layering": "bun run packages/service/scripts/check-layering.ts",
+    "db:generate": "node_modules/.bin/prisma generate --schema prisma/erp.prisma && node_modules/.bin/prisma generate --schema prisma/chat.prisma",
+    "db:migrate:chat": "node_modules/.bin/prisma migrate deploy --schema prisma/chat.prisma"
+  },
+  "dependencies": {
+    "@prisma/client": "5.22.0"
+  },
+  "devDependencies": {
+    "prisma": "5.22.0",
+    "typescript": "^5.7.0"
+  }
+}
