@@ -2,8 +2,8 @@
 // VENDORED / GENERATED — DO NOT HAND-EDIT.
 //
 // Source:   master-system-frontend/app/<system>/page.tsx (all 11 systems)
-// Git SHA:  c53fdbb6ea0f48730c58b37c04754ce56ee71411
-// Vendored: 2026-08-22T03:23:55.558Z
+// Git SHA:  57df6de8523f5b91a2f844c8a47b527e1a913d83
+// Vendored: 2026-08-22T07:58:01.123Z
 //
 // Mechanically extracted, not hand-transcribed — see
 // scripts/vendor-deeplink-paths.mjs. This is the allow-list build_deeplink
@@ -24,10 +24,10 @@ export const DEEPLINK_PATHS: Record<string, readonly string[]> = {
     "/management-approval",
     "/make-po",
     "/po-history",
+    "/advance-payement",
     "/arrange-logistics",
     "/logistics-approval",
     "/po-entry",
-    "/advance-payement",
     "/lift",
     "/receipt",
     "/management-unload",

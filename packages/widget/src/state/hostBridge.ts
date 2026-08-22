@@ -1,8 +1,13 @@
 /**
- * Reads auth state directly from the host page's localStorage — never from a
+ * Reads auth state directly from the host page's storage — never from a
  * token snapshot passed at mount time (CLAUDE.md §A2: "Passing a token
  * snapshot would go stale... and would leak into the network log / referrer").
- * Exact key names match master-system-frontend/lib/auth.ts.
+ * Exact key names and lookup order match master-system-frontend/lib/auth.ts's
+ * getToken()/getStoredUser() — that file added a "Remember me" login option
+ * (unchecked → session lives in sessionStorage instead of localStorage), so
+ * this must check localStorage FIRST, then fall back to sessionStorage, or a
+ * user who unchecked "remember me" would see the widget as permanently
+ * logged out even while genuinely authenticated.
  */
 
 const TOKEN_KEY = "passary_token";
@@ -15,11 +20,13 @@ export interface HostUser {
   page_access: string | null;
   firm_name: string;
   last_login: string | null;
+  name?: string | null;
+  is_active?: boolean;
 }
 
 export function getToken(): string | null {
   try {
-    return localStorage.getItem(TOKEN_KEY);
+    return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY);
   } catch {
     return null;
   }
@@ -27,7 +34,7 @@ export function getToken(): string | null {
 
 export function getStoredUser(): HostUser | null {
   try {
-    const raw = localStorage.getItem(USER_KEY);
+    const raw = localStorage.getItem(USER_KEY) || sessionStorage.getItem(USER_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;

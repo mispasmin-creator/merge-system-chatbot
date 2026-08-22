@@ -26,6 +26,17 @@ export interface PageFirmsEntry {
 
 export interface ParsedPermissions {
   isAdmin: boolean;
+  /**
+   * New 3-tier axis (added alongside the frontend's native super_admin
+   * support): true only for the Super Admin tier. isAdmin is true for BOTH
+   * admin and super_admin (unchanged meaning: "sees every page/firm") — this
+   * is the separate "may edit/revert an already-submitted record" axis. This
+   * service is read-only regardless, so it grants nothing extra here, but is
+   * captured for completeness/future use and to keep this .d.ts honest about
+   * what the real function returns.
+   */
+  isSuperAdmin: boolean;
+  canEditRevert: boolean;
   isViewOnly: boolean;
   allowedPages: string[];
   pageFirmsMap: Record<string, PageFirmsEntry>;

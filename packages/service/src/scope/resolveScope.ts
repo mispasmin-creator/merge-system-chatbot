@@ -102,29 +102,20 @@ function systemsDeclaringPage(pageKey: string): string[] {
 }
 
 /**
- * The backend recently introduced a genuine 3-tier role model — 'user' |
- * 'admin' | 'super_admin' (underscore) — see master-system-backend's
- * src/controllers/userController.js normalizeExplicitRole(), plus a
- * "single super_admin" invariant enforced there. The vendored frontend
- * parser (systemRegistry.js) predates this and only recognizes the string
- * "super admin" (a SPACE, not an underscore) or "admin" as admin-equivalent
- * — confirmed the frontend itself has not been updated for 'super_admin'
- * either (zero occurrences in that repo as of this check), so a real
- * super_admin user would silently fail the frontend's OWN admin check too.
- *
- * Rather than hand-edit the vendored file (which must stay a byte-for-byte
- * mirror — see vendored/systemRegistry.js's header), normalize the role
- * string here, in the one place already responsible for reconciling the
- * vendored parser's assumptions with real backend behavior.
+ * HISTORICAL NOTE: this used to normalize 'super_admin' (underscore, the
+ * backend's real 3-tier spelling — see master-system-backend's
+ * userController.js normalizeExplicitRole()) to "super admin" (space)
+ * before calling the vendored parser, because that parser only recognized
+ * the space spelling at the time. The frontend has SINCE been updated
+ * (systemRegistry.js now natively handles 'super_admin', 'superadmin', and
+ * 'super admin' — see its own roleStr.replace(/[\\s-]/g, "_") normalization)
+ * so login.role is passed straight through now. Kept as a comment, not
+ * deleted silently, so a future re-vendor that somehow regresses this is
+ * easier to diagnose — see tests/unit/scope/resolveScope.test.ts's
+ * super_admin cases, which exercise this regardless of which layer handles it.
  */
-function normalizeRoleForVendoredParser(role: string): string {
-  const r = role.trim().toLowerCase().replace(/[\s_-]/g, "");
-  if (r === "superadmin") return "super admin"; // the vendored parser's recognized spelling
-  return role;
-}
-
 export function resolveScope(login: LoginRow, approvedAliases: AliasSource[] = []): Scope {
-  const raw: ParsedPermissions = parseUserPermissions(login.page_access, normalizeRoleForVendoredParser(login.role));
+  const raw: ParsedPermissions = parseUserPermissions(login.page_access, login.role);
   const firmNameParsed = parseFirmName(login.firm_name);
   const firmNameRaw = expandFirmNameAll(firmNameParsed); // "all" sentinel expanded, never left as wildcard
 

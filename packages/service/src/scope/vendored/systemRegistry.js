@@ -3,8 +3,8 @@
 // scripts/vendor-system-registry.sh after reviewing any diff.
 //
 // Source:   master-system-frontend/systems/core/config/systemRegistry.js
-// Git SHA:  c53fdbb6ea0f48730c58b37c04754ce56ee71411
-// Vendored: 2026-08-22T00:07:10Z
+// Git SHA:  57df6de8523f5b91a2f844c8a47b527e1a913d83
+// Vendored: 2026-08-22T07:46:09Z
 //
 // This is copied VERBATIM and UNMODIFIED. It is fail-open in two ways
 // (documented in scope/resolveScope.ts, which is the ONLY permitted caller):
@@ -81,10 +81,10 @@ export const SYSTEM_REGISTRY = {
       { key: "Mgmt App.",            label: "Mgmt App.",             path: "/management-approval" },
       { key: "Make PO",              label: "Make PO",              path: "/make-po" },
       { key: "PO History",           label: "PO History",           path: "/po-history" },
+      { key: "Advance Payement",     label: "Advance Payment",      path: "/advance-payement" },
       { key: "Arrange Logistics",    label: "Arrange Logistics",    path: "/arrange-logistics" },
       { key: "Logistics App.",       label: "Logistics App.",       path: "/logistics-approval" },
       { key: "PO Entry",             label: "PO Entry",             path: "/po-entry" },
-      { key: "Advance Payement",     label: "Advance Payment",      path: "/advance-payement" },
       { key: "Lift",                 label: "Lift",                 path: "/lift" },
       { key: "Receipt",              label: "Receipt",              path: "/receipt" },
       { key: "Lab",                  label: "Lab",                  path: "/lab" },
@@ -379,6 +379,8 @@ export function getSystemByPath(basePath) {
  * @param {string|null} [userRole] - The user's role if present
  * @returns {{
  *   isAdmin: boolean,
+ *   isSuperAdmin: boolean,
+ *   canEditRevert: boolean,
  *   isViewOnly: boolean,
  *   allowedPages: string[],
  *   pageFirmsMap: Record<string, { firms: string[], readOnly: boolean }>,
@@ -392,10 +394,18 @@ export function parseUserPermissions(rawAccess, userRole = "") {
   const pageFirmsMap = {};
   const allowedPages = [];
 
-  const roleStr = String(userRole || "").trim().toLowerCase();
-  if (roleStr === "admin" || roleStr === "super admin") {
+  // Canonical 3-tier role: 'super_admin' | 'admin' | 'user'. isAdmin means
+  // "sees every page/firm" (true for both admin and super_admin — unchanged
+  // from before). isSuperAdmin/canEditRevert is the new axis: only the
+  // Super Admin tier may edit an already-submitted record or revert/delete
+  // one, anywhere in the app — Admin sees everything but is otherwise
+  // read/forward-only, same as User.
+  const roleStr = String(userRole || "").trim().toLowerCase().replace(/[\s-]/g, "_");
+  const isSuperAdmin = roleStr === "super_admin" || roleStr === "superadmin";
+  if (isSuperAdmin || roleStr === "admin") {
     isAdmin = true;
   }
+  let canEditRevert = isSuperAdmin;
 
   if (rawAccess != null) {
     if (typeof rawAccess === "string") {
@@ -403,6 +413,7 @@ export function parseUserPermissions(rawAccess, userRole = "") {
       const lower = trimmed.toLowerCase();
       if (lower === "all" || lower === "super admin" || lower === "admin") {
         isAdmin = true;
+        if (lower === "super admin") canEditRevert = true;
       } else if (lower === "viewonly") {
         isViewOnly = true;
       } else if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
@@ -497,6 +508,8 @@ export function parseUserPermissions(rawAccess, userRole = "") {
 
   return {
     isAdmin,
+    isSuperAdmin,
+    canEditRevert,
     isViewOnly,
     allowedPages,
     pageFirmsMap,
