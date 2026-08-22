@@ -29,7 +29,12 @@ ALTER ROLE chatbot_ro SET idle_in_transaction_session_timeout = '10s';
 ALTER ROLE chatbot_ro SET lock_timeout = '3s';
 
 -- Connect + read on the current database and its public schema only.
-GRANT CONNECT ON DATABASE current_database() TO chatbot_ro;
+-- GRANT ... ON DATABASE requires a literal identifier, not a function call —
+-- current_database() is not accepted here (confirmed: "syntax error at or
+-- near '('" when this script originally tried it). \gexec builds and runs
+-- the real GRANT dynamically so this file stays portable across DB names.
+SELECT format('GRANT CONNECT ON DATABASE %I TO chatbot_ro', current_database())
+\gexec
 GRANT USAGE ON SCHEMA public TO chatbot_ro;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO chatbot_ro;
 
@@ -41,8 +46,14 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO chatbot_ro;
 -- with broader grants. Defense in depth: this line should be a no-op on a fresh role.
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public FROM chatbot_ro;
 REVOKE CREATE ON SCHEMA public FROM chatbot_ro;
-REVOKE ALL ON DATABASE current_database() FROM chatbot_ro;
-GRANT CONNECT ON DATABASE current_database() TO chatbot_ro;
+
+-- Revoke-then-regrant CONNECT: defense in depth against chatbot_ro ever having
+-- picked up broader database-level grants. Both use \gexec for the same
+-- literal-identifier reason as above.
+SELECT format('REVOKE ALL ON DATABASE %I FROM chatbot_ro', current_database())
+\gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO chatbot_ro', current_database())
+\gexec
 
 -- chatbot_ro must have ZERO grants on the separate chat database (created by
 -- 02-chatbot-db.sql). That isolation is structural (different database, different
