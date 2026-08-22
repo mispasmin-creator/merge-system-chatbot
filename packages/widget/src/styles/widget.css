@@ -6,13 +6,12 @@
   pointer-events: auto;
   position: fixed;
   right: 20px;
-  /* Raised off the very bottom edge: the host's sidebar footer ("Collapse", and
-     the browser-extension badges users tend to have parked in that corner) sits
-     at the bottom-left, but a 16px offset still read as cramped against the
-     viewport edge in the real app. 28px clears it without drifting into content. */
-  bottom: max(28px, calc(env(safe-area-inset-bottom) + 12px));
-  width: 56px;
-  height: 56px;
+  /* Raised off the very bottom edge: a 16px offset read as cramped against the
+     viewport in the real app. Size/inset come from tokens.css so the panel can
+     derive its own offset from them and stay clear of this button. */
+  bottom: max(var(--c-fab-inset), calc(env(safe-area-inset-bottom) + 12px));
+  width: var(--c-fab-size);
+  height: var(--c-fab-size);
   border-radius: 9999px;
   border: none;
   cursor: pointer;
@@ -49,9 +48,12 @@
   transform: none;
 }
 @media (max-width: 767px) {
-  .fab {
-    width: 52px;
-    height: 52px;
+  /* Override on :host, not .fab — a custom property set on .fab would not be
+     visible to .panel (a sibling, not a descendant), so the panel's derived
+     offset would silently keep using the desktop size. Under 767px the panel is
+     near-fullscreen anyway, but the token must stay coherent regardless. */
+  :host {
+    --c-fab-size: 52px;
   }
 }
 
@@ -97,9 +99,11 @@
   pointer-events: auto;
   position: fixed;
   right: 20px;
-  bottom: 84px;
+  /* Sits ABOVE the FAB — derived from the FAB's own size/inset (tokens.css) so
+     it cannot overlap the close button when that geometry changes. */
+  bottom: var(--c-panel-bottom);
   width: 380px;
-  height: min(620px, 100vh - 120px);
+  height: min(620px, 100vh - var(--c-panel-bottom) - 24px);
   background: var(--c-card);
   color: var(--c-card-foreground);
   border-radius: var(--c-radius);
@@ -113,7 +117,7 @@
 }
 .panel[data-wide="true"] {
   width: 680px;
-  height: min(820px, 100vh - 80px);
+  height: min(820px, 100vh - var(--c-panel-bottom) - 24px);
 }
 @keyframes passary-panel-in {
   from { opacity: 0; transform: translateY(12px) scale(0.97); }

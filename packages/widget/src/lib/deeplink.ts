@@ -25,39 +25,55 @@ export function isValidDeepLink(system: string, hashPath: string): boolean {
 /**
  * Route-aware suggested prompts (CLAUDE.md §A3.8) — no LLM call, a static map.
  *
- * Kept in English deliberately. These are discoverability affordances shown
- * BEFORE the user has typed anything, so they must not presume which of
- * en/hi/hinglish this user speaks — the assistant mirrors whatever language the
- * user actually writes in (see lang/detect.ts + the Language section of
- * llm/prompts/system.md), and a Hinglish chip on first open read as the widget
- * deciding that for them. Users who type Hinglish still get Hinglish answers.
+ * Deliberately MIXED English and Hinglish per route, rather than all of one.
+ * Two failure modes to avoid, and the mix is what avoids both:
+ *
+ *   - All Hinglish (what shipped first) presumes the user speaks it before
+ *     they've typed a character.
+ *   - All English hides the fact that Hinglish works at all — most users would
+ *     never discover it, which was the point of supporting it.
+ *
+ * Showing both makes the capability discoverable while presuming nothing; the
+ * assistant then mirrors whatever language the user actually writes in (see
+ * lang/detect.ts and the Language section of llm/prompts/system.md).
+ *
+ * Hinglish chips stay in Latin script — the register the app itself ships
+ * ("Kahan Ruka Hai" is a production column header) and what users type.
  */
 const SUGGESTED_PROMPTS: Record<string, string[]> = {
   purchase: [
-    "Where are my pending indents stuck?",
+    "Kahan ruka hai — pending indents?",
     "POs pending lab testing",
     "Advance payments due this week",
-    "Lab failures last 30 days",
+    "Lab failure kitne hue last 30 days me?",
   ],
   store: [
     "Indents awaiting technical approval",
-    "Pending POs to be created",
+    "Kitne POs banane baaki hain?",
     "Bills not received > 15 days",
   ],
-  order: ["Orders pending logistics approval", "Pending PI payments", "Retention amounts due"],
-  production: ["Job cards pending completion", "Recent QC failures"],
-  payment: ["Payments pending approval", "Payments stuck at channel funding"],
-  services: ["Service jobs pending payment", "Utility bills due this month"],
-  repair: ["Repair tasks pending", "Machines sent to vendor, not yet returned"],
-  inventory: ["Items below optimum stock", "Raw material stock for Purab"],
-  dashboard: ["This month's purchase value by firm", "Top 5 bottlenecks across systems"],
+  order: [
+    "Orders pending logistics approval",
+    "PI payment kitna pending hai?",
+    "Retention amounts due",
+  ],
+  production: ["Job cards pending completion", "QC me kya fail hua recently?"],
+  payment: ["Payments pending approval", "Paisa kahan atka hai?"],
+  services: ["Service jobs pending payment", "Is month ke utility bills kitne due hain?"],
+  repair: ["Repair tasks pending", "Vendor ke paas kaunsi machine gayi hai?"],
+  inventory: ["Items below optimum stock", "Purab ka raw material stock kitna hai?"],
+  dashboard: [
+    "This month's purchase value by firm",
+    "Top 5 bottlenecks across systems",
+    "Sabse zyada kahan ruka hua hai?",
+  ],
 };
 
 const DEFAULT_PROMPTS = [
   "What's pending in my queue today?",
-  "How much is pending overall?",
+  "Kitna pending hai overall?",
   "Summarize this week's activity",
-  "What can I see with my access?",
+  "Mujhe kya kya dikh sakta hai?",
 ];
 
 export function suggestedPromptsFor(pathname: string): string[] {

@@ -26,6 +26,16 @@
   --c-destructive: var(--destructive, #dc2626);
   --c-radius: var(--radius, 1rem);
 
+  /* FAB geometry, shared so the panel can position itself ABOVE the FAB without
+     the two drifting apart. They did drift once: the panel's offset was
+     hardcoded for a 16px FAB inset, so raising the FAB made the panel overlap
+     the close button. Panel offset is derived (inset + size + gap), never
+     re-typed as a literal. */
+  --c-fab-size: 56px;
+  --c-fab-inset: 28px;
+  --c-fab-gap: 14px;
+  --c-panel-bottom: calc(var(--c-fab-inset) + var(--c-fab-size) + var(--c-fab-gap));
+
   all: initial;
   contain: layout style;
   position: fixed;
