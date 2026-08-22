@@ -18,7 +18,14 @@ model Conversation {
   id            String    @id @default(cuid())
   loginId       Int
   title         String?
+  // Last DETECTED language, rewritten every turn. Used only as the sticky
+  // fallback for a short/ambiguous message ("ok", "aur?"), never as an override.
   languagePref  String    @default("auto") // auto | en | hi | hinglish
+  // Language the user asked for IN WORDS ("talk to me in English"). Outranks
+  // detection for the rest of the conversation — kept separate from languagePref
+  // precisely because languagePref is overwritten by detection on every turn and
+  // so cannot hold an explicit preference.
+  languagePin   String?   // null | en | hi | hinglish
   summary       String?
   createdAt     DateTime  @default(now())
   lastMessageAt DateTime  @default(now())

@@ -52,7 +52,7 @@ export function Composer({ value, onChange, onSend, onStop, isStreaming, disable
           className="composer-textarea"
           rows={1}
           value={value}
-          placeholder="Kuch bhi poochho — indents, POs, payments…"
+          placeholder="Ask about indents, POs, payments…"
           enterKeyHint="send"
           autoCapitalize="sentences"
           autoCorrect="off"

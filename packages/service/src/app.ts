@@ -18,6 +18,7 @@ import { getOpenAiClient, loadSystemPrompt } from "./llm/openai.js";
 import { runAgentTurn, type AgentStreamSink } from "./llm/agentLoop.js";
 import { classifyMessage } from "./llm/classify.js";
 import { detectLanguage, type Language } from "./lang/detect.js";
+import { refusalText, languageInstruction, detectExplicitLanguageRequest } from "./lang/respond.js";
 import type { ToolContext } from "./tools/execute.js";
 import { loadOrCreateConversation, loadHistory, persistUserMessage, persistAssistantTurn, ConversationNotFoundError } from "./chat/memory.js";
 import { checkIpRateLimit, checkUserRateLimit } from "./limits/rateLimit.js";
@@ -145,13 +146,9 @@ export function buildApp(deps: AppDeps) {
     message: z.string().min(1).max(4000),
   });
 
-  const REFUSAL_TEXT: Record<string, string> = {
-    out_of_domain:
-      "This assistant only answers questions about the ERP data you have access to — purchase, order, production, store, and the other modules. I can't help with that here.",
-    injection_attempt:
-      "I noticed that request was phrased as an instruction rather than a question about your data — I can only answer questions about ERP records you have access to.",
-    budget_exhausted: "You've used your question budget for today. It resets tomorrow.",
-  };
+  // Refusal copy now lives in lang/respond.ts, keyed by language — it used to be
+  // a hardcoded English map here, which meant a Hinglish or Hindi user always got
+  // an English refusal even though the turn's language was already known.
 
   /**
    * Shared preamble for both chat routes: rate limit → classifier gate →
@@ -182,10 +179,26 @@ export function buildApp(deps: AppDeps) {
     }
 
     const conversation = await loadOrCreateConversation(deps.chat, scope.loginId, conversationId);
-    const language = detectLanguage(
-      message,
-      (conversation.languagePref === "auto" ? "en" : conversation.languagePref) as Language
-    );
+
+    // An explicit "talk to me in English" outranks detection, because the message
+    // stating the request is usually written in the language the user is trying to
+    // LEAVE — detecting it would pin exactly the wrong language. Once set, it
+    // persists on the conversation (languagePin) so later short messages don't
+    // drift back.
+    const requestedLanguage = detectExplicitLanguageRequest(message);
+    const pinnedLanguage = (requestedLanguage ?? conversation.languagePin ?? null) as Language | null;
+
+    // Sticky fallback for short/ambiguous input is the conversation's PIN, not a
+    // hardcoded "en" — the previous code mapped languagePref "auto" to "en",
+    // which quietly made English the floor for every ambiguous message.
+    const language = pinnedLanguage ?? detectLanguage(message, (conversation.languagePref as Language) ?? "en");
+
+    if (requestedLanguage && requestedLanguage !== conversation.languagePin) {
+      await deps.chat.conversation.update({
+        where: { id: conversation.id },
+        data: { languagePin: requestedLanguage },
+      });
+    }
 
     const classifierModel = deps.env.OPENAI_MODEL_CLASSIFIER;
     const openai = getOpenAiClient(deps.env.OPENAI_API_KEY);
@@ -209,10 +222,20 @@ export function buildApp(deps: AppDeps) {
     }
 
     const history = await loadHistory(deps.chat, conversation.id);
-    // classification.verdict is 'in_scope_erp' or 'greeting' from here — both
-    // go to the main model (a bare greeting deserves a normal, brief reply,
-    // not a canned refusal).
-    return { conversation, language, history, reservation, openai };
+    // From here the verdict is 'in_scope_erp', 'greeting', or 'meta_request' —
+    // all three go to the main model. A bare greeting deserves a normal brief
+    // reply, and a meta_request ("talk to me in English", "what can you do?")
+    // is a legitimate thing to answer: it used to fall through to out_of_scope
+    // and get the "I only answer ERP questions" refusal, which was wrong and
+    // was the specific bug this bucket exists to fix.
+    return {
+      conversation,
+      language,
+      history,
+      reservation,
+      openai,
+      languageInstruction: languageInstruction(language, pinnedLanguage),
+    };
   }
 
   // Non-streaming chat endpoint. CLAUDE.md §8: "exists for the eval harness and
@@ -235,10 +258,14 @@ export function buildApp(deps: AppDeps) {
 
     if (pre.refusal === "rate_limited") return c.json({ error: "Too many requests" }, 429);
     if (pre.refusal) {
-      return c.json({ conversationId: pre.conversation?.id, answer: REFUSAL_TEXT[pre.refusal], language: pre.language });
+      return c.json({
+        conversationId: pre.conversation?.id,
+        answer: refusalText(pre.refusal, pre.language),
+        language: pre.language,
+      });
     }
 
-    const systemPrompt = await loadSystemPrompt();
+    const systemPrompt = `${await loadSystemPrompt()}\n\n## This turn's language\n\n${pre.languageInstruction}`;
     const toolCtx: ToolContext = {
       scope,
       erp: deps.erp,
@@ -349,12 +376,12 @@ export function buildApp(deps: AppDeps) {
           enc(encodeSseEvent("meta", { conversationId: pre!.conversation?.id, language: pre!.language, scopeHash: scope.scopeHash, requestId }));
 
           if (pre!.refusal) {
-            enc(encodeSseEvent("token", { t: REFUSAL_TEXT[pre!.refusal] }));
+            enc(encodeSseEvent("token", { t: refusalText(pre!.refusal, pre!.language) }));
             enc(encodeSseEvent("done", { finishReason: "refused", usage: { promptTokens: 0, completionTokens: 0 } }));
             return;
           }
 
-          const systemPrompt = await loadSystemPrompt();
+          const systemPrompt = `${await loadSystemPrompt()}\n\n## This turn's language\n\n${pre!.languageInstruction}`;
           const toolCtx: ToolContext = {
             scope,
             erp: deps.erp,

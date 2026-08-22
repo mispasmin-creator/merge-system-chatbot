@@ -113,6 +113,10 @@ export async function persistAssistantTurn(chat: ChatClient, input: PersistAssis
     });
   }
 
+  // languagePref records the last DETECTED language, so it's fine to overwrite
+  // each turn — it only ever acts as the sticky fallback for an ambiguous
+  // message. An explicit user request lives in languagePin and is deliberately
+  // NOT touched here, or a single detection blip would silently unpin it.
   await chat.conversation.update({
     where: { id: input.conversationId },
     data: { lastMessageAt: new Date(), languagePref: input.language },

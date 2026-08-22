@@ -22,10 +22,19 @@ export function isValidDeepLink(system: string, hashPath: string): boolean {
   return paths != null && paths.includes(hashPath);
 }
 
-/** Route-aware suggested prompts (CLAUDE.md §A3.8) — no LLM call, a static map. */
+/**
+ * Route-aware suggested prompts (CLAUDE.md §A3.8) — no LLM call, a static map.
+ *
+ * Kept in English deliberately. These are discoverability affordances shown
+ * BEFORE the user has typed anything, so they must not presume which of
+ * en/hi/hinglish this user speaks — the assistant mirrors whatever language the
+ * user actually writes in (see lang/detect.ts + the Language section of
+ * llm/prompts/system.md), and a Hinglish chip on first open read as the widget
+ * deciding that for them. Users who type Hinglish still get Hinglish answers.
+ */
 const SUGGESTED_PROMPTS: Record<string, string[]> = {
   purchase: [
-    "Kahan ruka hai — pending indents?",
+    "Where are my pending indents stuck?",
     "POs pending lab testing",
     "Advance payments due this week",
     "Lab failures last 30 days",
@@ -44,7 +53,12 @@ const SUGGESTED_PROMPTS: Record<string, string[]> = {
   dashboard: ["This month's purchase value by firm", "Top 5 bottlenecks across systems"],
 };
 
-const DEFAULT_PROMPTS = ["What's pending in my queue today?", "Kitna pending hai overall?", "Summarize this week's activity", "What can I see with my access?"];
+const DEFAULT_PROMPTS = [
+  "What's pending in my queue today?",
+  "How much is pending overall?",
+  "Summarize this week's activity",
+  "What can I see with my access?",
+];
 
 export function suggestedPromptsFor(pathname: string): string[] {
   const system = pathname.replace(/^\//, "").split("/")[0] || "";

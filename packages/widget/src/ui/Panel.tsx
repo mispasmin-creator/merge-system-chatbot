@@ -6,7 +6,7 @@ import { EmptyState } from "./EmptyState.js";
 import { Composer } from "./Composer.js";
 import { HistoryDrawer } from "./HistoryDrawer.js";
 import { Notice } from "./Notice.js";
-import { NewChatIcon, HistoryIcon, ExpandIcon, CollapseIcon, CloseIcon } from "./icons.js";
+import { NewChatIcon, HistoryIcon, ExpandIcon, CollapseIcon, CloseIcon, PassaryMarkIcon } from "./icons.js";
 
 export interface PanelProps {
   state: WidgetState;
@@ -45,16 +45,9 @@ export function Panel(props: PanelProps) {
         <>
           <div className="panel-header">
             <div className="panel-header-title">
-              <span
-                aria-hidden
-                style={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: 6,
-                  flexShrink: 0,
-                  background: "linear-gradient(140deg, var(--c-brand), var(--c-brand-dark))",
-                }}
-              />
+              <span className="panel-header-mark" aria-hidden>
+                <PassaryMarkIcon />
+              </span>
               <div className="panel-header-text">
                 <strong>Passary Assistant</strong>
                 <span>{firmScopeLabel(user)}</span>

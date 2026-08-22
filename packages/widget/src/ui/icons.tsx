@@ -10,6 +10,32 @@ function svg(path: React.ReactNode) {
   };
 }
 
+/**
+ * The Passary arch mark, traced from master-system-frontend/public/logo.png
+ * (the same mark DashboardLayout.tsx:679 renders in the sidebar tile, there as
+ * a PNG with `brightness-0 invert` to make it white).
+ *
+ * Inlined as a path rather than referencing /logo.png because the widget is
+ * served from the CHATBOT origin, not the frontend's — an <img src> would be a
+ * cross-origin request the host page's CSP may well block, and it would break
+ * the "widget must never break the host page" rule for a decorative asset.
+ * `currentColor` fill also gets us the white-on-green treatment for free,
+ * without a filter hack.
+ *
+ * Geometry: an arch (outer curved top, square-ish inner cutout) with a notch
+ * at the bottom-right of the inner counter — the shape is a stylized "n"/gate.
+ */
+export function PassaryMarkIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" className={className} aria-hidden>
+      <path
+        fillRule="evenodd"
+        d="M3.2 6.6C5.55 4.9 8.62 3.9 12 3.9s6.45 1 8.8 2.7v13.5h-8.6v-3.35h5.25V8.72C15.86 7.7 14.02 7.15 12 7.15S8.14 7.7 6.55 8.72V20.1H3.2V6.6Z"
+      />
+    </svg>
+  );
+}
+
 export const ChatIcon = svg(
   <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
 );

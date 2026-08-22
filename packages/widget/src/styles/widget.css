@@ -6,7 +6,11 @@
   pointer-events: auto;
   position: fixed;
   right: 20px;
-  bottom: max(16px, env(safe-area-inset-bottom));
+  /* Raised off the very bottom edge: the host's sidebar footer ("Collapse", and
+     the browser-extension badges users tend to have parked in that corner) sits
+     at the bottom-left, but a 16px offset still read as cramped against the
+     viewport edge in the real app. 28px clears it without drifting into content. */
+  bottom: max(28px, calc(env(safe-area-inset-bottom) + 12px));
   width: 56px;
   height: 56px;
   border-radius: 9999px;
@@ -35,6 +39,14 @@
 }
 .fab[data-open="true"] svg {
   transform: rotate(90deg);
+}
+/* The brand mark is a filled logo, not a stroked glyph — it reads heavier at the
+   same box size, so it runs slightly smaller, and it must NOT rotate (spinning a
+   logo looks like a bug). Only the close "X" rotates. */
+.fab .fab-mark {
+  width: 24px;
+  height: 24px;
+  transform: none;
 }
 @media (max-width: 767px) {
   .fab {
@@ -143,11 +155,23 @@
   gap: 8px;
   min-width: 0;
 }
-.panel-header-title img {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
+/* Brand tile: the Passary arch mark, white on brand green — mirrors the host
+   sidebar's own treatment (DashboardLayout.tsx:678-679, a rounded brand-colored
+   tile with the mark inverted to white inside it). */
+.panel-header-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(140deg, var(--c-brand), var(--c-brand-dark));
+}
+.panel-header-mark svg {
+  width: 16px;
+  height: 16px;
+  color: #ffffff;
 }
 .panel-header-text {
   display: flex;

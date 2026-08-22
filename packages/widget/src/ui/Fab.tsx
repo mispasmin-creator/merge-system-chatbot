@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChatIcon, CloseIcon } from "./icons.js";
+import { CloseIcon, PassaryMarkIcon } from "./icons.js";
 import { isFirstVisitEver, markFirstVisitDone } from "../state/persist.js";
 
 export interface FabProps {
@@ -30,7 +30,7 @@ export function Fab({ open, hasUnread, onToggle }: FabProps) {
       aria-expanded={open}
       style={showFirstVisitPulse ? { animation: "passary-pulse 1.2s ease 2" } : undefined}
     >
-      {open ? <CloseIcon /> : <ChatIcon />}
+      {open ? <CloseIcon /> : <PassaryMarkIcon className="fab-mark" />}
       {!open && hasUnread ? <span className="fab-dot" aria-hidden /> : null}
     </button>
   );
