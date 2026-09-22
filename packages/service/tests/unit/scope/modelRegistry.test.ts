@@ -1,6 +1,6 @@
 /**
  * The "default is refuse" guarantee, checked mechanically rather than by eyeballing
- * a 148-entry table. This is what makes "forgetting a model" degrade to a refusal
+ * a 151-entry table. This is what makes "forgetting a model" degrade to a refusal
  * instead of a leak.
  */
 import { describe, test, expect } from "bun:test";
@@ -15,8 +15,8 @@ function realModelNames(): string[] {
 describe("modelRegistry — coverage against the real vendored schema", () => {
   const real = realModelNames();
 
-  test("prisma/erp.prisma has exactly 148 models (sanity check on the fixture itself)", () => {
-    expect(real.length).toBe(148);
+  test("prisma/erp.prisma has exactly 151 models (sanity check on the fixture itself)", () => {
+    expect(real.length).toBe(151);
   });
 
   test("every real model has an explicit registry entry — none fall through to the unmapped default", () => {

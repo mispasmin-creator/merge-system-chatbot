@@ -87,6 +87,9 @@ export const MODEL_REGISTRY: Record<string, ModelPolicy> = {
   PurchasePoEntry: RELATION(["indent"], "firmName"),
   PurchaseAdvancePayment: RELATION(["indent"], "firmName"),
   PurchaseLift: DIRECT_MAP("firmName", "frontier_marker"),
+  // New since the last vendor pass — CRM stage hangs off Lift via liftId (1:1,
+  // same shape as Receipt/UnloadApproval/Lab below).
+  PurchaseCrm: RELATION(["lift", "indent"], "firmName"),
   PurchaseReceipt: RELATION(["lift", "indent"], "firmName"),
   PurchaseUnloadApproval: RELATION(["lift", "indent"], "firmName"),
   PurchaseLab: RELATION(["lift", "indent"], "firmName"),
@@ -142,11 +145,20 @@ export const MODEL_REGISTRY: Record<string, ModelPolicy> = {
 
   // ── Production ── snake_case style; firm values carry the " ORDER" suffix in real data
   ProductionOrder: DIRECT_MAP("firmName", "frontier_marker"),
-  ProductionJobCard: RELATION(["order"], "firmName"),
-  ProductionActualRun: RELATION(["jobCard", "order"], "firmName"),
+  // JobCard/ActualRun/Costing/QcCheckpoint updatedAt are ALSO frontier markers
+  // (not just ProductionOrder) — src/production/shared/stageChain.js's
+  // createStageAndStampParent/upsertStageAndStampParent stamps each of these as
+  // the `parentModel` when the NEXT stage is created (job-cards.controller.js
+  // stamps ProductionOrder; actual-production/production-tracking stamp
+  // ProductionJobCard; pi-approval/management-review stamp ProductionCosting;
+  // qc-checkpoints stamps ProductionActualRun and even chains ProductionQcCheckpoint
+  // to itself for multi-step QC). RELATION strategy here is only about firm-scoping
+  // (unaffected); this comment documents updatedAt semantics is on the same models.
+  ProductionJobCard: { ...RELATION(["order"], "firmName"), updatedAt: "frontier_marker" },
+  ProductionActualRun: { ...RELATION(["jobCard", "order"], "firmName"), updatedAt: "frontier_marker" },
   ProductionActualMaterial: RELATION(["actualRun", "jobCard", "order"], "firmName"),
-  ProductionQcCheckpoint: RELATION(["jobCard", "order"], "firmName"),
-  ProductionCosting: RELATION(["order"], "firmName"),
+  ProductionQcCheckpoint: { ...RELATION(["jobCard", "order"], "firmName"), updatedAt: "frontier_marker" },
+  ProductionCosting: { ...RELATION(["order"], "firmName"), updatedAt: "frontier_marker" },
   ProductionCostingMaterial: RELATION(["costing", "order"], "firmName"),
   ProductionSampleTest: RELATION(["costing", "order"], "firmName"),
   ProductionPiApproval: RELATION(["costing", "order"], "firmName"),
@@ -206,7 +218,11 @@ export const MODEL_REGISTRY: Record<string, ModelPolicy> = {
   RmSalesMaster: DIRECT_MAP("firmName"),
 
   // ── Freight Payment ── snake_case
-  FreightPaymentEntry: DIRECT_MAP("firmName"),
+  // updatedAt is a frontier marker: kitting.controller.js stamps
+  // FreightPaymentEntry.updatedAt (+ actualAt) when the Kitting stage is marked
+  // done — same "stamp the parent on next-stage creation" pattern as Purchase/
+  // Order/Production. Not a real modification time.
+  FreightPaymentEntry: DIRECT_MAP("firmName", "frontier_marker"),
   FreightPaymentKitting: RELATION(["entry"], "firmName"),
   FreightPaymentAudit: RELATION(["entry"], "firmName"),
   FreightPaymentPosting: RELATION(["entry"], "firmName"),
@@ -237,15 +253,24 @@ export const MODEL_REGISTRY: Record<string, ModelPolicy> = {
   PaymentFmsMaster: DIRECT_MAP("firmName"),
 
   // ── Services ── snake_case
-  ServiceOffer: DIRECT_MAP("firmName"),
+  // ServiceOffer/ServiceJob/ServiceUtility/ServicePayment all use Prisma's
+  // real `@updatedAt` directive (verified in schema.prisma) — modification_time
+  // is correct for all four, not just the two previously tagged.
+  ServiceOffer: DIRECT_MAP("firmName", "modification_time"),
   ServiceJob: DIRECT_MAP("firmName", "modification_time"),
   ServiceUtility: DIRECT_MAP("firmName", "modification_time"),
   ServiceMasterDropdown: DIRECT_MAP("firmName"),
+  // Previously unregistered (confirmed absent from an earlier drift review) —
+  // has its own direct firmName column, no relation-scoping needed.
+  ServicePayment: DIRECT_MAP("firmName", "modification_time"),
 
   // ── Repair ── snake_case
   RepairTask: DIRECT_MAP("firmName", "modification_time"),
   RepairAdvancePayment: DIRECT_MAP("firmName"),
   RepairMasterDropdown: DIRECT_MAP("firmName"),
+
+  // ── Cross-cutting ── not owned by any one system
+  TatMaster: { strategy: "unscopable", policy: "global_if_full_scope", note: "Global TAT (lead time) config per system/stage — not firm-specific in the schema, same shape as PurchaseToleranceLimit." },
 };
 
 /**

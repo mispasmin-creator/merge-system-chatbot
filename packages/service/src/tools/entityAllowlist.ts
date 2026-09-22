@@ -129,6 +129,222 @@ export const ENTITY_ALLOWLIST: Record<string, EntityConfig> = {
     groupableColumns: ["partyName", "productName", "status"],
     defaultSelect: ["id", "orderNo", "firmName", "partyName", "productName", "qty", "rate", "status"],
   },
+  // ── Production ── only models with a DIRECT firm column are registered here.
+  // ProductionJobCard/ActualRun/Costing/QcCheckpoint/etc. are relation-scoped
+  // (see modelRegistry.ts) but the generic tools (count_where/list_entities/
+  // sum_where/top_n) only call applyFirmScope, never applyRelationFirmScope —
+  // registering a relation-scoped model here would silently fail scoping.
+  // Do not add one until those tools gain relation-path support.
+  production_order: {
+    model: "ProductionOrder",
+    delegateKey: "productionOrder",
+    system: "production",
+    firmField: "firmName",
+    filterableColumns: {
+      partyName: { column: "partyName", operator: "contains" },
+      productName: { column: "productName", operator: "contains" },
+      status: { column: "status", operator: "equals" },
+      priority: { column: "priority", operator: "equals" },
+    },
+    summableColumns: ["orderQuantity", "quantityDelivered", "quantityInStock", "productionPending"],
+    groupableColumns: ["partyName", "productName", "status", "priority"],
+    defaultSelect: ["id", "deliveryOrderNo", "firmName", "partyName", "productName", "orderQuantity", "status", "createdAt"],
+    dateColumn: "createdAt",
+  },
+  production_semi_order: {
+    model: "ProductionSemiOrder",
+    delegateKey: "productionSemiOrder",
+    system: "production",
+    firmField: "firmName",
+    filterableColumns: {
+      semiGoodName: { column: "semiGoodName", operator: "contains" },
+      status: { column: "status", operator: "equals" },
+    },
+    summableColumns: ["qtyPlanned"],
+    groupableColumns: ["semiGoodName", "status"],
+    defaultSelect: ["id", "semiGoodName", "firmName", "qtyPlanned", "status", "createdAt"],
+    dateColumn: "createdAt",
+  },
+  production_crushing_run: {
+    model: "ProductionCrushingRun",
+    delegateKey: "productionCrushingRun",
+    system: "production",
+    firmField: "firmName",
+    filterableColumns: {
+      dateOfProduction: { column: "dateOfProduction", operator: "gte" },
+    },
+    summableColumns: ["inputQty", "machineHours"],
+    groupableColumns: [],
+    defaultSelect: ["id", "firmName", "dateOfProduction", "inputQty", "machineHours", "createdAt"],
+    dateColumn: "createdAt",
+  },
+  // ── Freight Payment ── only FreightPaymentEntry has a direct firm column;
+  // Kitting/Audit/Posting/Release are 1:1 relation-scoped satellites (see
+  // modelRegistry.ts) and can't be registered here until the generic tools
+  // support applyRelationFirmScope (same restriction as Production above).
+  freightpayment_entry: {
+    model: "FreightPaymentEntry",
+    delegateKey: "freightPaymentEntry",
+    system: "freightpayment",
+    firmField: "firmName",
+    filterableColumns: {
+      transporterName: { column: "transporterName", operator: "contains" },
+      vehicleNumber: { column: "vehicleNumber", operator: "contains" },
+      partyName: { column: "partyName", operator: "contains" },
+      fmsName: { column: "fmsName", operator: "contains" },
+    },
+    summableColumns: ["amount", "postingAmount", "billingQty"],
+    groupableColumns: ["transporterName", "partyName", "fmsName"],
+    defaultSelect: ["id", "paymentNumber", "firmName", "transporterName", "vehicleNumber", "amount", "createdAt"],
+    dateColumn: "createdAt",
+  },
+  // ── Inventory ── InventoryRawMaterial/FinishGoods/TradingMaterial are
+  // DELIBERATELY NOT registered here — they store only opStock (a stale
+  // opening baseline), not current stock. Real current/actual levels are
+  // computed live and already served correctly by the inventory_stock tool
+  // (erpApi/inventory.ts, proxying the backend's HTTP API). Adding those 3
+  // models here would let count_where/sum_where sum opStock and present it
+  // as current stock — wrong. Only genuinely non-derived data is registered
+  // below: logged adjustments and captured daily snapshots.
+  inventory_stock_adjustment: {
+    model: "InventoryStockAdjustment",
+    delegateKey: "inventoryStockAdjustment",
+    system: "inventory",
+    firmField: "firmName",
+    filterableColumns: {
+      itemName: { column: "itemName", operator: "contains" },
+      status: { column: "status", operator: "equals" },
+      materialType: { column: "materialType", operator: "equals" },
+    },
+    summableColumns: ["qty"],
+    groupableColumns: ["itemName", "status", "materialType"],
+    defaultSelect: ["id", "firmName", "itemName", "materialType", "qty", "status", "entryDate"],
+    dateColumn: "entryDate",
+  },
+  inventory_raw_material_history: {
+    model: "InventoryRawMaterialHistory",
+    delegateKey: "inventoryRawMaterialHistory",
+    system: "inventory",
+    firmField: "firmName",
+    filterableColumns: {
+      itemName: { column: "itemName", operator: "contains" },
+    },
+    summableColumns: ["actualLevel", "optimumQty", "maxQty"],
+    groupableColumns: ["itemName"],
+    defaultSelect: ["id", "firmName", "itemName", "actualLevel", "optimumQty", "maxQty", "snapshotDate"],
+    dateColumn: "snapshotDate",
+  },
+  inventory_finished_goods_history: {
+    model: "InventoryFinishedGoodsHistory",
+    delegateKey: "inventoryFinishedGoodsHistory",
+    system: "inventory",
+    firmField: "firmName",
+    filterableColumns: {
+      productName: { column: "productName", operator: "contains" },
+    },
+    summableColumns: ["currentLevel", "salesOrderPending"],
+    groupableColumns: ["productName"],
+    defaultSelect: ["id", "firmName", "productName", "currentLevel", "salesOrderPending", "snapshotDate"],
+    dateColumn: "snapshotDate",
+  },
+  // ── Services ── all four transactional models have a direct firmName
+  // column, no relation-scoping restriction. ServiceMasterDropdown (pure
+  // dropdown/reference data, no transactional value) is not registered.
+  service_offer: {
+    model: "ServiceOffer",
+    delegateKey: "serviceOffer",
+    system: "services",
+    firmField: "firmName",
+    filterableColumns: {
+      vendor: { column: "vendor", operator: "contains" },
+      status: { column: "status", operator: "equals" },
+    },
+    summableColumns: ["amount", "amountPaid", "outstanding"],
+    groupableColumns: ["vendor", "status"],
+    defaultSelect: ["id", "offerNo", "firmName", "vendor", "amount", "status", "createdAt"],
+    dateColumn: "createdAt",
+  },
+  service_job: {
+    model: "ServiceJob",
+    delegateKey: "serviceJob",
+    system: "services",
+    firmField: "firmName",
+    filterableColumns: {
+      vendor: { column: "vendor", operator: "contains" },
+      status: { column: "status", operator: "equals" },
+      checker: { column: "checker", operator: "contains" },
+    },
+    summableColumns: ["amount", "tdsAmount"],
+    groupableColumns: ["vendor", "status", "checker"],
+    defaultSelect: ["id", "serviceNo", "firmName", "vendor", "amount", "status", "createdAt"],
+    dateColumn: "createdAt",
+  },
+  service_payment: {
+    model: "ServicePayment",
+    delegateKey: "servicePayment",
+    system: "services",
+    firmField: "firmName",
+    filterableColumns: {
+      vendor: { column: "vendor", operator: "contains" },
+      status: { column: "status", operator: "equals" },
+      paymentMode: { column: "paymentMode", operator: "equals" },
+    },
+    summableColumns: ["amount", "tdsAmount", "netAmount"],
+    groupableColumns: ["vendor", "status", "paymentMode"],
+    defaultSelect: ["id", "paymentNumber", "firmName", "vendor", "netAmount", "status", "createdAt"],
+    dateColumn: "createdAt",
+  },
+  service_utility: {
+    model: "ServiceUtility",
+    delegateKey: "serviceUtility",
+    system: "services",
+    firmField: "firmName",
+    filterableColumns: {
+      payTo: { column: "payTo", operator: "contains" },
+      department: { column: "department", operator: "equals" },
+      status: { column: "status", operator: "equals" },
+    },
+    summableColumns: ["amount", "tdsAmount", "amountPaid", "outstanding"],
+    groupableColumns: ["payTo", "department", "status"],
+    defaultSelect: ["id", "utilityNo", "firmName", "payTo", "amount", "status", "createdAt"],
+    dateColumn: "createdAt",
+  },
+  // ── Repair ── both transactional models have a direct firmName column
+  // (RepairAdvancePayment carries its own denormalized copy, not just a
+  // relation to RepairTask), no relation-scoping restriction.
+  // RepairMasterDropdown (reference data) is not registered.
+  repair_task: {
+    model: "RepairTask",
+    delegateKey: "repairTask",
+    system: "repair",
+    firmField: "firmName",
+    filterableColumns: {
+      machineName: { column: "machineName", operator: "contains" },
+      vendorName: { column: "vendorName", operator: "contains" },
+      status: { column: "status", operator: "equals" },
+      priority: { column: "priority", operator: "equals" },
+      department: { column: "department", operator: "equals" },
+    },
+    summableColumns: ["quantity", "totalBillAmount", "toBePaidAmount", "transportationCharges"],
+    groupableColumns: ["machineName", "vendorName", "status", "priority", "department"],
+    defaultSelect: ["id", "taskNo", "firmName", "machineName", "vendorName", "status", "createdAt"],
+    dateColumn: "createdAt",
+  },
+  repair_advance_payment: {
+    model: "RepairAdvancePayment",
+    delegateKey: "repairAdvancePayment",
+    system: "repair",
+    firmField: "firmName",
+    filterableColumns: {
+      vendorName: { column: "vendorName", operator: "contains" },
+      paymentMode: { column: "paymentMode", operator: "equals" },
+      paidTo: { column: "paidTo", operator: "contains" },
+    },
+    summableColumns: ["amount", "totalBillAmount", "toBePaidAmount"],
+    groupableColumns: ["vendorName", "paymentMode", "paidTo"],
+    defaultSelect: ["id", "paymentNo", "firmName", "vendorName", "amount", "paidDate", "createdAt"],
+    dateColumn: "createdAt",
+  },
 };
 
 export function getEntityConfig(entity: string): EntityConfig | undefined {

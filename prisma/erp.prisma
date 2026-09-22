@@ -2,8 +2,8 @@
 // VENDORED COPY — DO NOT HAND-EDIT THE MODEL DEFINITIONS BELOW.
 //
 // Source:    master-system-backend/prisma/schema.prisma
-// Git SHA:   211726549ea1248914181b00a733afa6cd4d6d00
-// Vendored:  2026-08-22T07:35:44Z
+// Git SHA:   bc1fc734aad91918b0d1a24d7edd5451ac10459f
+// Vendored:  2026-09-22T09:49:37Z
 //
 // This service uses this schema READ-ONLY, via the chatbot_ro Postgres role
 // (see sql/01-chatbot-ro-role.sql). The generator/datasource blocks below are
@@ -39,6 +39,7 @@ model Login {
   firm_name   String
   last_login  DateTime?
   name        String?
+  avatar_url  String?   @map("avatar_url")
   isActive    Boolean   @default(true) @map("is_active")
 
   @@map("login")
@@ -147,6 +148,8 @@ model PurchaseHodApproval {
   remarks        String?         @map("Remarks")
   createdAt      DateTime        @default(now()) @map("created_at")
   updatedAt      DateTime?       @map("updated_at")
+  tatPlannedAt   DateTime?       @map("tat_planned_at")
+  tatDelayDays   Int?            @map("tat_delay_days")
   indent         PurchaseIndent? @relation(fields: [indentId], references: [id])
 
   @@map("purchase_hodApproval")
@@ -231,6 +234,8 @@ model PurchaseThreeParty {
   expectedDate3      String?         @map("Expected Date 3")
   createdAt          DateTime        @default(now()) @map("created_at")
   updatedAt          DateTime?       @map("updated_at")
+  tatPlannedAt       DateTime?       @map("tat_planned_at")
+  tatDelayDays       Int?            @map("tat_delay_days")
   indent             PurchaseIndent? @relation(fields: [indentId], references: [id])
 
   @@map("purchase_threeParty")
@@ -244,6 +249,8 @@ model PurchaseFactoryApproval {
   technicalTag3 String?         @map("Technical Tag 3")
   createdAt     DateTime        @default(now()) @map("created_at")
   updatedAt     DateTime?       @map("updated_at")
+  tatPlannedAt  DateTime?       @map("tat_planned_at")
+  tatDelayDays  Int?            @map("tat_delay_days")
   indent        PurchaseIndent? @relation(fields: [indentId], references: [id])
 
   @@map("purchase_factoryApproval")
@@ -272,6 +279,8 @@ model PurchaseManagementApproval {
   haveToMakePo        String?         @map("Have To Make PO")
   createdAt           DateTime        @default(now()) @map("created_at")
   updatedAt           DateTime?       @map("updated_at")
+  tatPlannedAt        DateTime?       @map("tat_planned_at")
+  tatDelayDays        Int?            @map("tat_delay_days")
   indent              PurchaseIndent? @relation(fields: [indentId], references: [id])
 
   @@map("purchase_managementApproval")
@@ -301,6 +310,8 @@ model PurchaseGeneratePo {
   status             String?         @map("Status")
   createdAt          DateTime        @default(now()) @map("created_at")
   updatedAt          DateTime?       @map("updated_at")
+  tatPlannedAt       DateTime?       @map("tat_planned_at")
+  tatDelayDays       Int?            @map("tat_delay_days")
   indent             PurchaseIndent? @relation(fields: [indentId], references: [id])
 
   @@map("purchase_generatePo")
@@ -314,6 +325,8 @@ model PurchaseArrangeLogistics {
   selectedTransporterIndex Int?            @map("SelectedTransporterIndex")
   createdAt                DateTime        @default(now()) @map("created_at")
   updatedAt                DateTime?       @map("updated_at")
+  tatPlannedAt             DateTime?       @map("tat_planned_at")
+  tatDelayDays             Int?            @map("tat_delay_days")
   indent                   PurchaseIndent? @relation(fields: [indentId], references: [id])
 
   @@map("purchase_arrangeLogistics")
@@ -329,28 +342,34 @@ model PurchaseLogisticsApproval {
   selectedTransporterIndex Int?            @map("SelectedTransporterIndex")
   createdAt                DateTime        @default(now()) @map("created_at")
   updatedAt                DateTime?       @map("updated_at")
+  tatPlannedAt             DateTime?       @map("tat_planned_at")
+  tatDelayDays             Int?            @map("tat_delay_days")
   indent                   PurchaseIndent? @relation(fields: [indentId], references: [id])
 
   @@map("purchase_logisticsApproval")
 }
 
 model PurchasePoEntry {
-  id        Int             @id @default(autoincrement())
-  indentId  Int?            @unique @map("indent_id")
-  createdAt DateTime        @default(now()) @map("created_at")
-  updatedAt DateTime?       @map("updated_at")
-  indent    PurchaseIndent? @relation(fields: [indentId], references: [id])
+  id           Int             @id @default(autoincrement())
+  indentId     Int?            @unique @map("indent_id")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime?       @map("updated_at")
+  tatPlannedAt DateTime?       @map("tat_planned_at")
+  tatDelayDays Int?            @map("tat_delay_days")
+  indent       PurchaseIndent? @relation(fields: [indentId], references: [id])
 
   @@map("purchase_poEntry")
 }
 
 model PurchaseAdvancePayment {
-  id        Int             @id @default(autoincrement())
-  indentId  Int?            @unique @map("indent_id")
-  status5   String?         @map("Status5")
-  createdAt DateTime        @default(now()) @map("created_at")
-  updatedAt DateTime?       @map("updated_at")
-  indent    PurchaseIndent? @relation(fields: [indentId], references: [id])
+  id           Int             @id @default(autoincrement())
+  indentId     Int?            @unique @map("indent_id")
+  status5      String?         @map("Status5")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime?       @map("updated_at")
+  tatPlannedAt DateTime?       @map("tat_planned_at")
+  tatDelayDays Int?            @map("tat_delay_days")
+  indent       PurchaseIndent? @relation(fields: [indentId], references: [id])
 
   @@map("purchase_advancePayment")
 }
@@ -385,6 +404,8 @@ model PurchaseLift {
   pendingPoQty           String?                 @map("Pending PO Qty")
   createdAt              DateTime                @default(now()) @map("created_at")
   updatedAt              DateTime?               @map("updated_at")
+  tatPlannedAt           DateTime?               @map("tat_planned_at")
+  tatDelayDays           Int?                    @map("tat_delay_days")
   bilty                  PurchaseBilty?
   fullkitting            PurchaseFullkitting?
   lab                    PurchaseLab?
@@ -392,8 +413,26 @@ model PurchaseLift {
   mismatches             PurchaseMismatch[]
   receipt                PurchaseReceipt?
   unloadApproval         PurchaseUnloadApproval?
+  crm                    PurchaseCrm?
 
   @@map("purchase_lift")
+}
+
+model PurchaseCrm {
+  id           Int           @id @default(autoincrement())
+  liftId       Int?          @unique @map("lift_id")
+  status       String?       @default("Approved") @map("status")
+  remarks      String?       @map("remarks")
+  crmBy        String?       @map("crm_by")
+  crmDate      DateTime?     @map("crm_date")
+  etaDate      DateTime?     @map("eta_date")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime?     @map("updated_at")
+  tatPlannedAt DateTime?     @map("tat_planned_at")
+  tatDelayDays Int?          @map("tat_delay_days")
+  lift         PurchaseLift? @relation(fields: [liftId], references: [id])
+
+  @@map("purchase_crm")
 }
 
 model PurchaseReceipt {
@@ -414,6 +453,8 @@ model PurchaseReceipt {
   unloadApprovalBy       String?       @map("Unload Approval By")
   createdAt              DateTime      @default(now()) @map("created_at")
   updatedAt              DateTime?     @map("updated_at")
+  tatPlannedAt           DateTime?     @map("tat_planned_at")
+  tatDelayDays           Int?          @map("tat_delay_days")
   lift                   PurchaseLift? @relation(fields: [liftId], references: [id])
 
   @@map("purchase_receipt")
@@ -453,19 +494,23 @@ model PurchaseLab {
   reason          String?       @map("Reason")
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime?     @map("updated_at")
+  tatPlannedAt    DateTime?     @map("tat_planned_at")
+  tatDelayDays    Int?          @map("tat_delay_days")
   lift            PurchaseLift? @relation(fields: [liftId], references: [id])
 
   @@map("purchase_lab")
 }
 
 model PurchaseBilty {
-  id         Int           @id @default(autoincrement())
-  liftId     Int?          @unique @map("lift_id")
-  biltyNo    String?       @map("Bilty No.")
-  biltyImage String?       @map("Bilty Image")
-  createdAt  DateTime      @default(now()) @map("created_at")
-  updatedAt  DateTime?     @map("updated_at")
-  lift       PurchaseLift? @relation(fields: [liftId], references: [id])
+  id           Int           @id @default(autoincrement())
+  liftId       Int?          @unique @map("lift_id")
+  biltyNo      String?       @map("Bilty No.")
+  biltyImage   String?       @map("Bilty Image")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime?     @map("updated_at")
+  tatPlannedAt DateTime?     @map("tat_planned_at")
+  tatDelayDays Int?          @map("tat_delay_days")
+  lift         PurchaseLift? @relation(fields: [liftId], references: [id])
 
   @@map("purchase_bilty")
 }
@@ -507,6 +552,8 @@ model PurchaseMismatch {
   coordinationStatus   String?                       @map("coordination_status")
   createdAt            DateTime                      @default(now()) @map("created_at")
   updatedAt            DateTime?                     @map("updated_at")
+  tatPlannedAt         DateTime?                     @map("tat_planned_at")
+  tatDelayDays         Int?                          @map("tat_delay_days")
   aaAudits             PurchaseAAAudit[]
   aaBillEntries        PurchaseAABillEntry[]
   aaReAudits           PurchaseAAReAudit[]
@@ -547,10 +594,16 @@ model PurchasePurchaseReturn {
   billImage        String?           @map("Bill Image")
   liftNo           String?           @map("Lift No")
   firmName         String?           @map("Firm Name")
-  creditNoteUrl    String?           @map("Credit Note URL")
-  createdAt        DateTime          @default(now()) @map("created_at")
-  updatedAt        DateTime?         @map("updated_at")
-  mismatch         PurchaseMismatch? @relation(fields: [mismatchId], references: [id])
+  creditNoteUrl     String?           @map("Credit Note URL")
+  weightSlip        String?           @map("Weighslip of Material")
+  prApprovalStatus  String?           @map("PR Approval Status")
+  prPlannedAt       DateTime?         @map("PR Planned")
+  prApprovalRemarks String?           @map("PR Approval Remarks")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime?         @map("updated_at")
+  tatPlannedAt      DateTime?         @map("tat_planned_at")
+  tatDelayDays      Int?              @map("tat_delay_days")
+  mismatch          PurchaseMismatch? @relation(fields: [mismatchId], references: [id])
 
   @@map("purchase_purchaseReturn")
 }
@@ -676,6 +729,8 @@ model PurchaseDebitNote {
   purchaseReturnNo   String?           @map("Purchase Return No.")
   createdAt          DateTime          @default(now()) @map("created_at")
   updatedAt          DateTime?         @map("updated_at")
+  tatPlannedAt       DateTime?         @map("tat_planned_at")
+  tatDelayDays       Int?              @map("tat_delay_days")
   mismatch           PurchaseMismatch? @relation(fields: [mismatchId], references: [id])
 
   @@map("purchase_debitNote")
@@ -700,6 +755,8 @@ model PurchaseFullkitting {
   timestamp            DateTime?     @map("Timestamp")
   createdAt            DateTime      @default(now()) @map("created_at")
   updatedAt            DateTime?     @map("updated_at")
+  tatPlannedAt         DateTime?     @map("tat_planned_at")
+  tatDelayDays         Int?          @map("tat_delay_days")
   lift                 PurchaseLift? @relation(fields: [liftId], references: [id])
 
   @@map("purchase_fullkitting")
@@ -834,17 +891,21 @@ model OrderCheckPo {
   expectedDeliveryDate DateTime?     @map("Expected Delivery Date")
   createdAt            DateTime      @default(now()) @map("created_at")
   updatedAt            DateTime?     @map("updated_at")
+  tatPlannedAt         DateTime?     @map("tat_planned_at")
+  tatDelayDays         Int?          @map("tat_delay_days")
   receipt              OrderReceipt? @relation(fields: [receiptId], references: [id])
 
   @@map("order_checkPo")
 }
 
 model OrderReceivedAccounts {
-  id        Int           @id @default(autoincrement())
-  receiptId Int?          @unique @map("receipt_id")
-  createdAt DateTime      @default(now()) @map("created_at")
-  updatedAt DateTime?     @map("updated_at")
-  receipt   OrderReceipt? @relation(fields: [receiptId], references: [id])
+  id           Int           @id @default(autoincrement())
+  receiptId    Int?          @unique @map("receipt_id")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime?     @map("updated_at")
+  tatPlannedAt DateTime?     @map("tat_planned_at")
+  tatDelayDays Int?          @map("tat_delay_days")
+  receipt      OrderReceipt? @relation(fields: [receiptId], references: [id])
 
   @@map("order_receivedAccounts")
 }
@@ -860,21 +921,25 @@ model OrderCheckDelivery {
   gpPercent             String?       @map("check_delivery_gp_percent")
   createdAt             DateTime      @default(now()) @map("created_at")
   updatedAt             DateTime?     @map("updated_at")
+  tatPlannedAt          DateTime?     @map("tat_planned_at")
+  tatDelayDays          Int?          @map("tat_delay_days")
   receipt               OrderReceipt? @relation(fields: [receiptId], references: [id])
 
   @@map("order_checkDelivery")
 }
 
 model OrderLogisticsPlan {
-  id        Int                   @id @default(autoincrement())
-  receiptId Int?                  @map("receipt_id")
-  mode      String?               @default("single") @map("mode")
-  status    String?               @default("Pending Approval") @map("status")
-  createdBy String?               @map("created_by")
-  createdAt DateTime              @default(now()) @map("created_at")
-  updatedAt DateTime?             @map("updated_at")
-  receipt   OrderReceipt?         @relation(fields: [receiptId], references: [id])
-  splits    OrderLogisticsSplit[]
+  id           Int                   @id @default(autoincrement())
+  receiptId    Int?                  @map("receipt_id")
+  mode         String?               @default("single") @map("mode")
+  status       String?               @default("Pending Approval") @map("status")
+  createdBy    String?               @map("created_by")
+  createdAt    DateTime              @default(now()) @map("created_at")
+  updatedAt    DateTime?             @map("updated_at")
+  tatPlannedAt DateTime?             @map("tat_planned_at")
+  tatDelayDays Int?                  @map("tat_delay_days")
+  receipt      OrderReceipt?         @relation(fields: [receiptId], references: [id])
+  splits       OrderLogisticsSplit[]
 
   @@map("order_logisticsPlan")
 }
@@ -915,16 +980,18 @@ model OrderLogisticsSplit {
 }
 
 model OrderLogisticsApproval {
-  id          Int                  @id @default(autoincrement())
-  splitId     Int?                 @map("split_id")
-  receiptId   Int?                 @map("receipt_id")
-  action      String?              @map("action")
-  approvedQty Float?               @map("approved_qty")
-  approvedBy  String?              @map("approved_by")
-  remarks     String?              @map("remarks")
-  createdAt   DateTime             @default(now()) @map("created_at")
-  receipt     OrderReceipt?        @relation(fields: [receiptId], references: [id])
-  split       OrderLogisticsSplit? @relation(fields: [splitId], references: [id])
+  id           Int                  @id @default(autoincrement())
+  splitId      Int?                 @map("split_id")
+  receiptId    Int?                 @map("receipt_id")
+  action       String?              @map("action")
+  approvedQty  Float?               @map("approved_qty")
+  approvedBy   String?              @map("approved_by")
+  remarks      String?              @map("remarks")
+  createdAt    DateTime             @default(now()) @map("created_at")
+  tatPlannedAt DateTime?            @map("tat_planned_at")
+  tatDelayDays Int?                 @map("tat_delay_days")
+  receipt      OrderReceipt?        @relation(fields: [receiptId], references: [id])
+  split        OrderLogisticsSplit? @relation(fields: [splitId], references: [id])
 
   @@map("order_logisticsApproval")
 }
@@ -969,6 +1036,8 @@ model OrderAccountsApproval {
   remarks           String?              @map("remarks")
   createdAt         DateTime             @default(now()) @map("created_at")
   updatedAt         DateTime?            @map("updated_at")
+  tatPlannedAt      DateTime?            @map("tat_planned_at")
+  tatDelayDays      Int?                 @map("tat_delay_days")
   dispatch          OrderDispatch?       @relation(fields: [dispatchId], references: [id])
   split             OrderLogisticsSplit? @relation(fields: [splitId], references: [id])
 
@@ -991,6 +1060,8 @@ model OrderLogistic {
   fixedAmount                 Float?         @map("Fixed Amount")
   createdAt                   DateTime       @default(now()) @map("created_at")
   updatedAt                   DateTime?      @map("updated_at")
+  tatPlannedAt                DateTime?      @map("tat_planned_at")
+  tatDelayDays                Int?           @map("tat_delay_days")
   dispatch                    OrderDispatch? @relation(fields: [dispatchId], references: [id])
 
   @@map("order_logistic")
@@ -1004,6 +1075,8 @@ model OrderLoadMaterial {
   loadingImage3 String?        @map("Loading Image 3")
   createdAt     DateTime       @default(now()) @map("created_at")
   updatedAt     DateTime?      @map("updated_at")
+  tatPlannedAt  DateTime?      @map("tat_planned_at")
+  tatDelayDays  Int?           @map("tat_delay_days")
   dispatch      OrderDispatch? @relation(fields: [dispatchId], references: [id])
 
   @@map("order_loadMaterial")
@@ -1020,20 +1093,24 @@ model OrderWetmanEntry {
   imageOfSlip3                String?        @map("Image Of Slip3")
   createdAt                   DateTime       @default(now()) @map("created_at")
   updatedAt                   DateTime?      @map("updated_at")
+  tatPlannedAt                DateTime?      @map("tat_planned_at")
+  tatDelayDays                Int?           @map("tat_delay_days")
   dispatch                    OrderDispatch? @relation(fields: [dispatchId], references: [id])
 
   @@map("order_wetmanEntry")
 }
 
 model OrderInvoice {
-  id         Int            @id @default(autoincrement())
-  dispatchId Int?           @unique @map("dispatch_id")
-  billNumber String?        @map("Bill Number")
-  billDate   DateTime?      @map("Bill Date")
-  billCopy   String?        @map("Bill Copy")
-  createdAt  DateTime       @default(now()) @map("created_at")
-  updatedAt  DateTime?      @map("updated_at")
-  dispatch   OrderDispatch? @relation(fields: [dispatchId], references: [id])
+  id           Int            @id @default(autoincrement())
+  dispatchId   Int?           @unique @map("dispatch_id")
+  billNumber   String?        @map("Bill Number")
+  billDate     DateTime?      @map("Bill Date")
+  billCopy     String?        @map("Bill Copy")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime?      @map("updated_at")
+  tatPlannedAt DateTime?      @map("tat_planned_at")
+  tatDelayDays Int?           @map("tat_delay_days")
+  dispatch     OrderDispatch? @relation(fields: [dispatchId], references: [id])
 
   @@map("order_invoice")
 }
@@ -1053,6 +1130,8 @@ model OrderFullkitting {
   fullkittingRemarks     String?        @map("Fullkitting Remarks")
   createdAt              DateTime       @default(now()) @map("created_at")
   updatedAt              DateTime?      @map("updated_at")
+  tatPlannedAt           DateTime?      @map("tat_planned_at")
+  tatDelayDays           Int?           @map("tat_delay_days")
   dispatch               OrderDispatch? @relation(fields: [dispatchId], references: [id])
 
   @@map("order_fullkitting")
@@ -1064,6 +1143,8 @@ model OrderTc {
   trustCertificateMade String?        @map("Trust Certificate Made")
   createdAt            DateTime       @default(now()) @map("created_at")
   updatedAt            DateTime?      @map("updated_at")
+  tatPlannedAt         DateTime?      @map("tat_planned_at")
+  tatDelayDays         Int?           @map("tat_delay_days")
   dispatch             OrderDispatch? @relation(fields: [dispatchId], references: [id])
 
   @@map("order_tc")
@@ -1106,13 +1187,15 @@ model OrderDelivery {
 }
 
 model OrderBilty {
-  id         Int            @id @default(autoincrement())
-  deliveryId Int?           @unique @map("delivery_id")
-  biltyNo    String?        @map("Bilty No.")
-  biltyCopy  String?        @map("Bilty Copy")
-  createdAt  DateTime       @default(now()) @map("created_at")
-  updatedAt  DateTime?      @map("updated_at")
-  delivery   OrderDelivery? @relation(fields: [deliveryId], references: [id])
+  id           Int            @id @default(autoincrement())
+  deliveryId   Int?           @unique @map("delivery_id")
+  biltyNo      String?        @map("Bilty No.")
+  biltyCopy    String?        @map("Bilty Copy")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime?      @map("updated_at")
+  tatPlannedAt DateTime?      @map("tat_planned_at")
+  tatDelayDays Int?           @map("tat_delay_days")
+  delivery     OrderDelivery? @relation(fields: [deliveryId], references: [id])
 
   @@map("order_bilty")
 }
@@ -1140,11 +1223,13 @@ model OrderMaterialReceipt {
 }
 
 model OrderCrm {
-  id         Int            @id @default(autoincrement())
-  deliveryId Int?           @unique @map("delivery_id")
-  createdAt  DateTime       @default(now()) @map("created_at")
-  updatedAt  DateTime?      @map("updated_at")
-  delivery   OrderDelivery? @relation(fields: [deliveryId], references: [id])
+  id           Int            @id @default(autoincrement())
+  deliveryId   Int?           @unique @map("delivery_id")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime?      @map("updated_at")
+  tatPlannedAt DateTime?      @map("tat_planned_at")
+  tatDelayDays Int?           @map("tat_delay_days")
+  delivery     OrderDelivery? @relation(fields: [deliveryId], references: [id])
 
   @@map("order_crm")
 }
@@ -1304,6 +1389,8 @@ model OrderReturnManagementApproval {
   remarks           String?              @map("Remarks")
   createdAt         DateTime             @default(now()) @map("created_at")
   updatedAt         DateTime?            @map("updated_at")
+  tatPlannedAt      DateTime?            @map("tat_planned_at")
+  tatDelayDays      Int?                 @map("tat_delay_days")
   materialReturn    OrderMaterialReturn? @relation(fields: [materialReturnId], references: [id])
 
   @@map("order_returnManagementApproval")
@@ -1320,6 +1407,8 @@ model OrderReturnDebitNote {
   invoiceNumber     String?              @map("Invoice Number")
   createdAt         DateTime             @default(now()) @map("created_at")
   updatedAt         DateTime?            @map("updated_at")
+  tatPlannedAt      DateTime?            @map("tat_planned_at")
+  tatDelayDays      Int?                 @map("tat_delay_days")
   materialReturn    OrderMaterialReturn? @relation(fields: [materialReturnId], references: [id])
 
   @@map("order_returnDebitNote")
@@ -1343,6 +1432,8 @@ model OrderReturnDispatch {
   returnReceivedAt        DateTime?            @map("Return Received At")
   createdAt               DateTime             @default(now()) @map("created_at")
   updatedAt               DateTime?            @map("updated_at")
+  tatPlannedAt            DateTime?            @map("tat_planned_at")
+  tatDelayDays            Int?                 @map("tat_delay_days")
   materialReturn          OrderMaterialReturn? @relation(fields: [materialReturnId], references: [id])
 
   @@map("order_returnDispatch")
@@ -1389,8 +1480,12 @@ model ProductionJobCard {
   shift            String?                  @map("shift")
   notes            String?                  @map("notes")
   status           String?                  @map("status")
+  cancelQty        Float?                   @map("cancel_qty")
+  cancelRemarks    String?                  @map("cancel_remarks")
   createdAt        DateTime                 @default(now()) @map("created_at")
   updatedAt        DateTime?                @map("updated_at")
+  tatPlannedAt     DateTime?                @map("tat_planned_at")
+  tatDelayDays     Int?                     @map("tat_delay_days")
   actualRuns       ProductionActualRun[]
   order            ProductionOrder?         @relation(fields: [orderId], references: [id])
   qcChecks         ProductionQcCheckpoint[]
@@ -1416,6 +1511,8 @@ model ProductionActualRun {
   remarks1         String?                    @map("remarks_1")
   createdAt        DateTime                   @default(now()) @map("created_at")
   updatedAt        DateTime?                  @map("updated_at")
+  tatPlannedAt     DateTime?                  @map("tat_planned_at")
+  tatDelayDays     Int?                       @map("tat_delay_days")
   materials        ProductionActualMaterial[]
   jobCard          ProductionJobCard?         @relation(fields: [jobCardId], references: [id])
   qcChecks         ProductionQcCheckpoint[]
@@ -1460,6 +1557,8 @@ model ProductionQcCheckpoint {
   status             String?              @map("status")
   createdAt          DateTime             @default(now()) @map("created_at")
   updatedAt          DateTime?            @map("updated_at")
+  tatPlannedAt       DateTime?            @map("tat_planned_at")
+  tatDelayDays       Int?                 @map("tat_delay_days")
   jobCard            ProductionJobCard?   @relation(fields: [jobCardId], references: [id])
   actualRun          ProductionActualRun? @relation(fields: [actualRunId], references: [id])
 
@@ -1492,6 +1591,8 @@ model ProductionCosting {
   status             String?                      @map("status")
   createdAt          DateTime                     @default(now()) @map("created_at")
   updatedAt          DateTime?                    @map("updated_at")
+  tatPlannedAt       DateTime?                    @map("tat_planned_at")
+  tatDelayDays       Int?                         @map("tat_delay_days")
   order              ProductionOrder?             @relation(fields: [orderId], references: [id])
   materials          ProductionCostingMaterial[]
   managementReview   ProductionManagementReview[]
@@ -1513,26 +1614,30 @@ model ProductionCostingMaterial {
 }
 
 model ProductionSampleTest {
-  id        String             @id @default(uuid())
-  costingId String?            @unique @map("costing_id")
-  status    String?            @map("status")
-  imageUrl  String?            @map("image_url")
-  createdAt DateTime           @default(now()) @map("created_at")
-  updatedAt DateTime?          @map("updated_at")
-  costing   ProductionCosting? @relation(fields: [costingId], references: [id])
+  id           String             @id @default(uuid())
+  costingId    String?            @unique @map("costing_id")
+  status       String?            @map("status")
+  imageUrl     String?            @map("image_url")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime?          @map("updated_at")
+  tatPlannedAt DateTime?          @map("tat_planned_at")
+  tatDelayDays Int?               @map("tat_delay_days")
+  costing      ProductionCosting? @relation(fields: [costingId], references: [id])
 
   @@map("production_sample_test")
 }
 
 model ProductionPiApproval {
-  id         String             @id @default(uuid())
-  costingId  String?            @unique @map("costing_id")
-  status     String?            @map("status")
-  remarks    String?            @map("remarks")
-  approvedAt DateTime?          @map("approved_at")
-  createdAt  DateTime           @default(now()) @map("created_at")
-  updatedAt  DateTime?          @map("updated_at")
-  costing    ProductionCosting? @relation(fields: [costingId], references: [id])
+  id           String             @id @default(uuid())
+  costingId    String?            @unique @map("costing_id")
+  status       String?            @map("status")
+  remarks      String?            @map("remarks")
+  approvedAt   DateTime?          @map("approved_at")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime?          @map("updated_at")
+  tatPlannedAt DateTime?          @map("tat_planned_at")
+  tatDelayDays Int?               @map("tat_delay_days")
+  costing      ProductionCosting? @relation(fields: [costingId], references: [id])
 
   @@map("production_pi_approval")
 }
@@ -1547,6 +1652,8 @@ model ProductionManagementReview {
   materialCost Float?             @map("material_cost")
   createdAt    DateTime           @default(now()) @map("created_at")
   updatedAt    DateTime?          @map("updated_at")
+  tatPlannedAt DateTime?          @map("tat_planned_at")
+  tatDelayDays Int?               @map("tat_delay_days")
   costing      ProductionCosting? @relation(fields: [costingId], references: [id])
 
   @@map("production_management_review")
@@ -1827,6 +1934,8 @@ model StoreIndentApproval {
   createdAt        DateTime     @default(now()) @map("created_at")
   updatedAt        DateTime?    @map("updated_at")
   indent           StoreIndent? @relation(fields: [indentId], references: [id])
+  tatPlannedAt     DateTime?    @map("tat_planned_at")
+  tatDelayDays     Int?         @map("tat_delay_days")
 
   @@map("store_indent_approval")
 }
@@ -1850,20 +1959,24 @@ model StoreVendorQuotation {
   createdAt       DateTime     @default(now()) @map("created_at")
   updatedAt       DateTime?    @map("updated_at")
   indent          StoreIndent? @relation(fields: [indentId], references: [id])
+  tatPlannedAt    DateTime?    @map("tat_planned_at")
+  tatDelayDays    Int?         @map("tat_delay_days")
 
   @@map("store_vendor_quotation")
 }
 
 // Technical Approval page (T1/T2/T3 vendor ranking)
 model StoreTechnicalApproval {
-  id          Int          @id @default(autoincrement())
-  indentId    Int?         @unique @map("indent_id")
-  vendor1Rank String?      @map("vendor1_rank")
-  vendor2Rank String?      @map("vendor2_rank")
-  vendor3Rank String?      @map("vendor3_rank")
-  createdAt   DateTime     @default(now()) @map("created_at")
-  updatedAt   DateTime?    @map("updated_at")
-  indent      StoreIndent? @relation(fields: [indentId], references: [id])
+  id           Int          @id @default(autoincrement())
+  indentId     Int?         @unique @map("indent_id")
+  vendor1Rank  String?      @map("vendor1_rank")
+  vendor2Rank  String?      @map("vendor2_rank")
+  vendor3Rank  String?      @map("vendor3_rank")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime?    @map("updated_at")
+  indent       StoreIndent? @relation(fields: [indentId], references: [id])
+  tatPlannedAt DateTime?    @map("tat_planned_at")
+  tatDelayDays Int?         @map("tat_delay_days")
 
   @@map("store_technical_approval")
 }
@@ -1879,6 +1992,8 @@ model StoreManagementApproval {
   createdAt           DateTime     @default(now()) @map("created_at")
   updatedAt           DateTime?    @map("updated_at")
   indent              StoreIndent? @relation(fields: [indentId], references: [id])
+  tatPlannedAt        DateTime?    @map("tat_planned_at")
+  tatDelayDays        Int?         @map("tat_delay_days")
 
   @@map("store_management_approval")
 }
@@ -1930,6 +2045,8 @@ model StorePoMaster {
   updatedAt              DateTime?      @map("updated_at")
   payments               StorePayment[]
   indent                 StoreIndent?   @relation(fields: [indentId], references: [id])
+  tatPlannedAt           DateTime?      @map("tat_planned_at")
+  tatDelayDays           Int?           @map("tat_delay_days")
 
   @@map("store_po_master")
 }
@@ -2004,6 +2121,8 @@ model StoreCheck {
   createdAt         DateTime   @default(now()) @map("created_at")
   updatedAt         DateTime?  @map("updated_at")
   lift              StoreLift? @relation(fields: [liftId], references: [id])
+  tatPlannedAt      DateTime?  @map("tat_planned_at")
+  tatDelayDays      Int?       @map("tat_delay_days")
 
   @@map("store_check")
 }
@@ -2023,6 +2142,8 @@ model StoreLiftHodApproval {
   createdAt             DateTime   @default(now()) @map("created_at")
   updatedAt             DateTime?  @map("updated_at")
   lift                  StoreLift? @relation(fields: [liftId], references: [id])
+  tatPlannedAt          DateTime?  @map("tat_planned_at")
+  tatDelayDays          Int?       @map("tat_delay_days")
 
   @@map("store_lift_hod_approval")
 }
@@ -2038,6 +2159,8 @@ model StoreRejectGrn {
   createdAt        DateTime   @default(now()) @map("created_at")
   updatedAt        DateTime?  @map("updated_at")
   lift             StoreLift? @relation(fields: [liftId], references: [id])
+  tatPlannedAt     DateTime?  @map("tat_planned_at")
+  tatDelayDays     Int?       @map("tat_delay_days")
 
   @@map("store_reject_grn")
 }
@@ -2053,6 +2176,8 @@ model StoreDebitNote {
   createdAt       DateTime   @default(now()) @map("created_at")
   updatedAt       DateTime?  @map("updated_at")
   lift            StoreLift? @relation(fields: [liftId], references: [id])
+  tatPlannedAt    DateTime?  @map("tat_planned_at")
+  tatDelayDays    Int?       @map("tat_delay_days")
 
   @@map("store_debit_note")
 }
@@ -2066,6 +2191,8 @@ model StoreBillNotReceived {
   createdAt       DateTime   @default(now()) @map("created_at")
   updatedAt       DateTime?  @map("updated_at")
   lift            StoreLift? @relation(fields: [liftId], references: [id])
+  tatPlannedAt    DateTime?  @map("tat_planned_at")
+  tatDelayDays    Int?       @map("tat_delay_days")
 
   @@map("store_bill_not_received")
 }
@@ -2099,6 +2226,8 @@ model StorePayment {
   updatedAt         DateTime?      @map("updated_at")
   po                StorePoMaster? @relation(fields: [poId], references: [id])
   lift              StoreLift?     @relation(fields: [liftId], references: [id])
+  tatPlannedAt      DateTime?      @map("tat_planned_at")
+  tatDelayDays      Int?           @map("tat_delay_days")
 
   @@map("store_payments")
 }
@@ -2125,13 +2254,15 @@ model StoreIssue {
 
 // Issue Data page (approve/fulfil)
 model StoreIssueApproval {
-  id        Int         @id @default(autoincrement())
-  issueId   Int?        @unique @map("issue_id")
-  status    String?     @map("status")
-  givenQty  Float?      @map("given_qty")
-  createdAt DateTime    @default(now()) @map("created_at")
-  updatedAt DateTime?   @map("updated_at")
-  issue     StoreIssue? @relation(fields: [issueId], references: [id])
+  id           Int         @id @default(autoincrement())
+  issueId      Int?        @unique @map("issue_id")
+  status       String?     @map("status")
+  givenQty     Float?      @map("given_qty")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime?   @map("updated_at")
+  issue        StoreIssue? @relation(fields: [issueId], references: [id])
+  tatPlannedAt DateTime?   @map("tat_planned_at")
+  tatDelayDays Int?        @map("tat_delay_days")
 
   @@map("store_issue_approval")
 }
@@ -2205,58 +2336,68 @@ model StoreAudit {
   createdAt         DateTime   @default(now()) @map("created_at")
   updatedAt         DateTime?  @map("updated_at")
   lift              StoreLift? @relation(fields: [liftId], references: [id])
+  tatPlannedAt      DateTime?  @map("tat_planned_at")
+  tatDelayDays      Int?       @map("tat_delay_days")
 
   @@map("store_audit")
 }
 
 // Rectify Mistake sub-stage
 model StoreRectify {
-  id        Int        @id @default(autoincrement())
-  liftId    Int?       @unique @map("lift_id")
-  status    String?    @map("status")
-  remarks   String?    @map("remarks")
-  createdAt DateTime   @default(now()) @map("created_at")
-  updatedAt DateTime?  @map("updated_at")
-  lift      StoreLift? @relation(fields: [liftId], references: [id])
+  id           Int        @id @default(autoincrement())
+  liftId       Int?       @unique @map("lift_id")
+  status       String?    @map("status")
+  remarks      String?    @map("remarks")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime?  @map("updated_at")
+  lift         StoreLift? @relation(fields: [liftId], references: [id])
+  tatPlannedAt DateTime?  @map("tat_planned_at")
+  tatDelayDays Int?       @map("tat_delay_days")
 
   @@map("store_rectify")
 }
 
 // Reaudit Data sub-stage
 model StoreReaudit {
-  id        Int        @id @default(autoincrement())
-  liftId    Int?       @unique @map("lift_id")
-  status    String?    @map("status")
-  remarks   String?    @map("remarks")
-  createdAt DateTime   @default(now()) @map("created_at")
-  updatedAt DateTime?  @map("updated_at")
-  lift      StoreLift? @relation(fields: [liftId], references: [id])
+  id           Int        @id @default(autoincrement())
+  liftId       Int?       @unique @map("lift_id")
+  status       String?    @map("status")
+  remarks      String?    @map("remarks")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime?  @map("updated_at")
+  lift         StoreLift? @relation(fields: [liftId], references: [id])
+  tatPlannedAt DateTime?  @map("tat_planned_at")
+  tatDelayDays Int?       @map("tat_delay_days")
 
   @@map("store_reaudit")
 }
 
 // Tally Entry sub-stage
 model StoreTallyEntry {
-  id        Int        @id @default(autoincrement())
-  liftId    Int?       @unique @map("lift_id")
-  status    String?    @map("status")
-  remarks   String?    @map("remarks")
-  createdAt DateTime   @default(now()) @map("created_at")
-  updatedAt DateTime?  @map("updated_at")
-  lift      StoreLift? @relation(fields: [liftId], references: [id])
+  id           Int        @id @default(autoincrement())
+  liftId       Int?       @unique @map("lift_id")
+  status       String?    @map("status")
+  remarks      String?    @map("remarks")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime?  @map("updated_at")
+  lift         StoreLift? @relation(fields: [liftId], references: [id])
+  tatPlannedAt DateTime?  @map("tat_planned_at")
+  tatDelayDays Int?       @map("tat_delay_days")
 
   @@map("store_tally_entry")
 }
 
 // Again Audit sub-stage
 model StoreAgainAudit {
-  id        Int        @id @default(autoincrement())
-  liftId    Int?       @unique @map("lift_id")
-  status    String?    @map("status")
-  remarks   String?    @map("remarks")
-  createdAt DateTime   @default(now()) @map("created_at")
-  updatedAt DateTime?  @map("updated_at")
-  lift      StoreLift? @relation(fields: [liftId], references: [id])
+  id           Int        @id @default(autoincrement())
+  liftId       Int?       @unique @map("lift_id")
+  status       String?    @map("status")
+  remarks      String?    @map("remarks")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime?  @map("updated_at")
+  lift         StoreLift? @relation(fields: [liftId], references: [id])
+  tatPlannedAt DateTime?  @map("tat_planned_at")
+  tatDelayDays Int?       @map("tat_delay_days")
 
   @@map("store_again_audit")
 }
@@ -2367,6 +2508,8 @@ model RmSalesOrder {
   product       RmSalesProduct?   @relation(fields: [productId], references: [id])
   logistics     RmSalesLogistics?
   invoice       RmSalesInvoice?
+  tatPlannedAt  DateTime?         @map("tat_planned_at")
+  tatDelayDays  Int?              @map("tat_delay_days")
 
   @@map("rmsales_order")
 }
@@ -2385,6 +2528,8 @@ model RmSalesLogistics {
   createdAt       DateTime     @default(now()) @map("created_at")
   updatedAt       DateTime?    @map("updated_at")
   order           RmSalesOrder @relation(fields: [orderId], references: [id])
+  tatPlannedAt    DateTime?    @map("tat_planned_at")
+  tatDelayDays    Int?         @map("tat_delay_days")
 
   @@map("rmsales_logistics")
 }
@@ -2397,6 +2542,8 @@ model RmSalesInvoice {
   createdAt      DateTime     @default(now()) @map("created_at")
   updatedAt      DateTime?    @map("updated_at")
   order          RmSalesOrder @relation(fields: [orderId], references: [id])
+  tatPlannedAt   DateTime?    @map("tat_planned_at")
+  tatDelayDays   Int?         @map("tat_delay_days")
 
   @@map("rmsales_invoice")
 }
@@ -2418,6 +2565,7 @@ model RmSalesMaster {
   partyName     String?   @map("party_name")
   productName   String?   @map("product_name")
   transportType String?   @map("transport_type")
+  unit          String?   @map("unit")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime? @map("updated_at")
 
@@ -2454,6 +2602,8 @@ model FreightPaymentEntry {
   audit               FreightPaymentAudit?
   posting             FreightPaymentPosting?
   release             FreightPaymentRelease?
+  tatPlannedAt        DateTime?              @map("tat_planned_at")
+  tatDelayDays        Int?                   @map("tat_delay_days")
 
   @@map("freightpayment_entry")
 }
@@ -2468,6 +2618,8 @@ model FreightPaymentKitting {
   createdAt     DateTime            @default(now()) @map("created_at")
   updatedAt     DateTime?           @map("updated_at")
   entry         FreightPaymentEntry @relation(fields: [entryId], references: [id])
+  tatPlannedAt  DateTime?           @map("tat_planned_at")
+  tatDelayDays  Int?                @map("tat_delay_days")
 
   @@map("freightpayment_kitting")
 }
@@ -2484,20 +2636,24 @@ model FreightPaymentAudit {
   createdAt     DateTime            @default(now()) @map("created_at")
   updatedAt     DateTime?           @map("updated_at")
   entry         FreightPaymentEntry @relation(fields: [entryId], references: [id])
+  tatPlannedAt  DateTime?           @map("tat_planned_at")
+  tatDelayDays  Int?                @map("tat_delay_days")
 
   @@map("freightpayment_audit")
 }
 
 model FreightPaymentPosting {
-  id          Int                 @id @default(autoincrement())
-  entryId     Int                 @unique @map("entry_id")
-  status      String              @default("Not Done") @map("status")
-  remark      String?             @map("remark")
-  batchNumber String?             @map("batch_number")
-  actualAt    DateTime?           @map("actual_at")
-  createdAt   DateTime            @default(now()) @map("created_at")
-  updatedAt   DateTime?           @map("updated_at")
-  entry       FreightPaymentEntry @relation(fields: [entryId], references: [id])
+  id           Int                 @id @default(autoincrement())
+  entryId      Int                 @unique @map("entry_id")
+  status       String              @default("Not Done") @map("status")
+  remark       String?             @map("remark")
+  batchNumber  String?             @map("batch_number")
+  actualAt     DateTime?           @map("actual_at")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime?           @map("updated_at")
+  entry        FreightPaymentEntry @relation(fields: [entryId], references: [id])
+  tatPlannedAt DateTime?           @map("tat_planned_at")
+  tatDelayDays Int?                @map("tat_delay_days")
 
   @@map("freightpayment_posting")
 }
@@ -2513,6 +2669,8 @@ model FreightPaymentRelease {
   createdAt               DateTime            @default(now()) @map("created_at")
   updatedAt               DateTime?           @map("updated_at")
   entry                   FreightPaymentEntry @relation(fields: [entryId], references: [id])
+  tatPlannedAt            DateTime?           @map("tat_planned_at")
+  tatDelayDays            Int?                @map("tat_delay_days")
 
   @@map("freightpayment_release")
 }
@@ -2528,13 +2686,16 @@ model FreightPaymentRelease {
 // files, which disagree with it). The master tables are thin — they
 // store only op_stock as a baseline; there are NO running-total columns
 // (no stock_adjustment/sales/production/current_level on the master rows
-// themselves). "Current level" is derived (op_stock + the matching rows
-// in StockAdjustment) in the controllers, not stored — see
-// src/inventory/shared/inventoryFormulas.js. Purchase/Order/Production's
-// cross-module sync hooks (src/inventory/shared/inventoryMovement.service.js's
-// applyMovement()) write directly into StockAdjustment too, with a
-// remark-encoded source reference standing in for what used to be a
-// separate movement-log table.
+// themselves). "Current level" is derived live on every read — see
+// src/inventory/shared/inventoryFormulas.js (the pure formulas) and
+// src/inventory/shared/inventorySync.service.js (the live cross-module
+// aggregators it's fed from: purchase receipts/returns, order dispatch/
+// returns, production consumption/output, crushing, semi-production, RM
+// sales). Purchase/Order/Production do NOT write into StockAdjustment —
+// src/inventory/shared/inventoryMovement.service.js's applyMovement() is
+// only ever called from manual stock-adjustment entries now; every other
+// module's events are picked up live by the aggregators above instead of
+// being pushed into a ledger.
 //
 // Page-access keys for this module are prefixed "Inventory_" in the
 // existing Login.page_access column (e.g. Inventory_RawMaterial_Purab).
@@ -2724,6 +2885,8 @@ model ChecklistTask {
   createdAt           DateTime               @default(now()) @map("created_at")
   updatedAt           DateTime?              @map("updated_at")
   history             ChecklistTaskHistory[]
+  tatPlannedAt        DateTime?              @map("tat_planned_at")
+  tatDelayDays        Int?                   @map("tat_delay_days")
 
   @@map("checklist_task")
 }
@@ -2840,6 +3003,21 @@ model PaymentRequest {
   finalDelay     Float?    @map("final_delay") // old "Time Delay 4"
   financeRemarks String?   @map("finance_remarks")
 
+  // TAT Tracking Fields
+  fundingTatPlannedAt   DateTime? @map("funding_tat_planned_at")
+  fundingTatDelayDays   Int?      @map("funding_tat_delay_days")
+  approvalTatPlannedAt  DateTime? @map("approval_tat_planned_at")
+  approvalTatDelayDays  Int?      @map("approval_tat_delay_days")
+  postingTatPlannedAt   DateTime? @map("posting_tat_planned_at")
+  postingTatDelayDays   Int?      @map("posting_tat_delay_days")
+  paymentTatPlannedAt   DateTime? @map("payment_tat_planned_at")
+  paymentTatDelayDays   Int?      @map("payment_tat_delay_days")
+
+  tatPlannedAt          DateTime? @map("tat_planned_at")
+  tatDelayDays          Int?      @map("tat_delay_days")
+  nextStageTatPlannedAt DateTime? @map("next_stage_tat_planned_at")
+  nextStageTatDelayDays Int?      @map("next_stage_tat_delay_days")
+
   createdBy String?   @map("created_by")
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime? @updatedAt @map("updated_at")
@@ -2913,6 +3091,9 @@ model ServiceOffer {
   amountPaid  Float     @default(0) @map("amount_paid")
   outstanding Float     @default(0)
   status      String    @default("Pending")
+  tatPlannedAt DateTime? @map("tat_planned_at")
+  tatDelayDays Int?      @map("tat_delay_days")
+
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime? @updatedAt @map("updated_at")
 
@@ -2975,12 +3156,48 @@ model ServiceJob {
   paymentForm String? @map("payment_form") // form/link
   status      String  @default("Service Created") // derived display status, recomputed on write — see Prompt 3
 
+  // TAT Tracking Fields
+  tatPlannedAt          DateTime? @map("tat_planned_at")
+  tatDelayDays          Int?      @map("tat_delay_days")
+  nextStageTatPlannedAt DateTime? @map("next_stage_tat_planned_at")
+  nextStageTatDelayDays Int?      @map("next_stage_tat_delay_days")
+
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime? @updatedAt @map("updated_at")
 
   offer ServiceOffer? @relation(fields: [offerId], references: [id])
+  payments ServicePayment[]
 
   @@map("service_job")
+}
+
+model ServicePayment {
+  id            String      @id @default(uuid())
+  paymentNumber String      @unique @map("payment_number")
+  serviceJobId  String      @map("service_job_id")
+  serviceNo     String      @map("service_no")
+  offerNo       String?     @map("offer_no")
+  firmName      String      @map("firm_name")
+  vendor        String
+  amount        Float       @default(0)
+  tdsAmount     Float       @default(0) @map("tds_amount")
+  netAmount     Float       @default(0) @map("net_amount")
+  paymentMode   String?     @map("payment_mode")
+  referenceNo   String?     @map("reference_no")
+  paymentDate   DateTime?   @map("payment_date")
+  billNo        String?     @map("bill_no")
+  billCopy      String?     @map("bill_copy")
+  paymentProof  String?     @map("payment_proof")
+  purpose       String?
+  remarks       String?
+  status        String      @default("Submitted")
+  submittedBy   String?     @map("submitted_by")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime?   @updatedAt @map("updated_at")
+
+  serviceJob    ServiceJob  @relation(fields: [serviceJobId], references: [id], onDelete: Cascade)
+
+  @@map("service_payment")
 }
 
 model ServiceUtility {
@@ -3021,6 +3238,9 @@ model ServiceUtility {
   paymentAttachment String?   @map("payment_attachment") // file URL
   paymentRemarks    String?   @map("payment_remarks")
 
+  tatPlannedAt DateTime? @map("tat_planned_at")
+  tatDelayDays Int?      @map("tat_delay_days")
+
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime? @updatedAt @map("updated_at")
 
@@ -3057,8 +3277,11 @@ model RepairTask {
   machineName       String?   @map("machine_name")
   machinePartName   String?   @map("machine_part_name")
   givenBy           String?   @map("given_by")
+  indentorName      String?   @map("indentor_name")
   doerName          String?   @map("doer_name")
   problem           String?
+  uom               String?   @map("uom")
+  quantity          Float?    @map("quantity")
   enableReminder    Boolean?  @map("enable_reminder")
   requireAttachment Boolean?  @map("require_attachment")
   taskStartDate     DateTime? @map("task_start_date")
@@ -3118,6 +3341,17 @@ model RepairTask {
   actual4  DateTime? @map("actual_4")
   status   String    @default("Pending") // "Pending" | "Complete"
 
+  // Full Kitting stage
+  actual5           DateTime? @map("actual_5")
+  fullKittingDoneBy String?   @map("full_kitting_done_by")
+  fullKittingRemark String?   @map("full_kitting_remark")
+
+  // TAT & SLA Adherence tracking
+  tatPlannedAt          DateTime? @map("tat_planned_at")
+  tatDelayDays          Int?      @map("tat_delay_days")
+  nextStageTatPlannedAt DateTime? @map("next_stage_tat_planned_at")
+  nextStageTatDelayDays Int?      @map("next_stage_tat_delay_days")
+
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime? @updatedAt @map("updated_at")
 
@@ -3145,6 +3379,11 @@ model RepairAdvancePayment {
   paymentMode     String?   @map("payment_mode")
   remarks         String?
   paidDate        DateTime? @map("paid_date")
+
+  // TAT & SLA Adherence tracking
+  tatPlannedAt DateTime? @map("tat_planned_at")
+  tatDelayDays Int?      @map("tat_delay_days")
+
   createdAt       DateTime  @default(now()) @map("created_at")
 
   task RepairTask? @relation(fields: [taskId], references: [id])
@@ -3186,4 +3425,16 @@ model StoreReceived {
   transportingAmount String?   @map("transporting_amount")
 
   @@map("store_received")
+}
+
+model TatMaster {
+  id           Int       @id @default(autoincrement())
+  system       String    @map("system") // e.g. "purchase", "order"
+  stage        String    @map("stage") // e.g. "HOD Approval"
+  leadTimeDays Int       @map("lead_time_days")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime? @map("updated_at")
+
+  @@unique([system, stage])
+  @@map("tat_master")
 }
