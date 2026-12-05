@@ -11,18 +11,19 @@ const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
 
-  ERP_DATABASE_URL_RO: z.string().min(1, "ERP_DATABASE_URL_RO is required — the chatbot_ro role's connection string"),
-  CHAT_DATABASE_URL: z.string().min(1, "CHAT_DATABASE_URL is required — must be a SEPARATE database from the ERP one"),
+  ERP_DATABASE_URL_RO: z.string().trim().min(1, "ERP_DATABASE_URL_RO is required — the chatbot_ro role's connection string"),
+  CHAT_DATABASE_URL: z.string().trim().min(1, "CHAT_DATABASE_URL is required — must be a SEPARATE database from the ERP one"),
   REDIS_URL: z.string().min(1).default("redis://localhost:6379"),
 
-  JWT_SECRET: z.string().min(1, "JWT_SECRET must match master-system-backend's byte-for-byte"),
+  JWT_SECRET: z.string().trim().min(1, "JWT_SECRET must match master-system-backend's byte-for-byte"),
 
-  OPENAI_API_KEY: z.string().min(1),
+  OPENAI_API_KEY: z.string().trim().min(1),
   OPENAI_MODEL: z.string().default("gpt-4.1"),
   OPENAI_MODEL_CLASSIFIER: z.string().default("gpt-4.1-mini"),
 
   ERP_API_BASE_URL: z.string().url(),
-  ERP_SERVICE_TOKEN: z.string().min(1),
+  // Optional: only inventory answers need it. Empty/unset => inventory_stock reports "not configured".
+  ERP_SERVICE_TOKEN: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
 
   FRONTEND_BASE_URL: z.string().url(),
   CORS_ORIGINS: z
@@ -30,11 +31,11 @@ const EnvSchema = z.object({
     .default("")
     .transform((s) => s.split(",").map((o) => o.trim()).filter(Boolean)),
 
-  SEARCH_PROVIDER: z.enum(["exa", "tavily", "none"]).default("none"),
-  EXA_API_KEY: z.string().optional(),
-  TAVILY_API_KEY: z.string().optional(),
+  SEARCH_PROVIDER: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["exa", "tavily", "none"]).default("none")),
+  EXA_API_KEY: z.preprocess((v) => (v === "" ? undefined : v), z.string().optional()),
+  TAVILY_API_KEY: z.preprocess((v) => (v === "" ? undefined : v), z.string().optional()),
 
-  DAILY_TOKEN_BUDGET_PER_USER: z.coerce.number().int().positive().default(200_000),
+  DAILY_TOKEN_BUDGET_PER_USER: z.coerce.number().int().positive().default(600_000),
   MAX_TOOL_ROUNDS: z.coerce.number().int().positive().max(20).default(8),
   REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(25_000),
 });

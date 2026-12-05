@@ -18,6 +18,14 @@ export interface StreamChatOptions {
  * are silently skipped) out of a raw SSE byte stream, yielding one parsed
  * SseEvent per frame as it completes.
  */
+/** The service rejected the login token (expired, revoked or invalid): show "sign in again", not a network error. */
+export class ChatAuthError extends Error {
+  constructor() {
+    super("Not authorized");
+    this.name = "ChatAuthError";
+  }
+}
+
 export async function* streamChat(opts: StreamChatOptions): AsyncGenerator<SseEvent> {
   const res = await fetch(`${opts.apiBase}/chat/stream`, {
     method: "POST",
@@ -29,6 +37,7 @@ export async function* streamChat(opts: StreamChatOptions): AsyncGenerator<SseEv
     signal: opts.signal,
   });
 
+  if (res.status === 401) throw new ChatAuthError();
   if (!res.ok || !res.body) {
     throw new Error(`Chat stream request failed: HTTP ${res.status}`);
   }

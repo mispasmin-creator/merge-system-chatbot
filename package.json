@@ -15,6 +15,7 @@
     "test:leak": "bun test packages/service/tests/leak",
     "test:injection": "bun test packages/service/tests/injection",
     "typecheck": "bun run --filter '*' typecheck",
+    "eval": "bun run evals/run.ts",
     "lint:layering": "bun run packages/service/scripts/check-layering.ts",
     "db:generate": "node_modules/.bin/prisma generate --schema prisma/erp.prisma && node_modules/.bin/prisma generate --schema prisma/chat.prisma",
     "db:migrate:chat": "node_modules/.bin/prisma migrate deploy --schema prisma/chat.prisma"

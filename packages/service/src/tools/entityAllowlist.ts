@@ -1,3 +1,4 @@
+import { isModuleEnabled } from "../scope/enabledModules.js";
 /**
  * The allow-listed entity/column vocabulary for count_where/sum_where/top_n/
  * list_entities. This is what makes those tools "the safe generic" rather
@@ -15,7 +16,9 @@
  * tests/contract/entityAllowlist.test.ts) checks both use the same shape.
  */
 
-export type FilterOperator = "equals" | "contains" | "gte" | "lte" | "in";
+// "pendingIfNull": the filter value is yes/no; yes matches rows where the column is still empty
+// (the ERP's planned/actual pattern: a step is pending until its actual timestamp is set).
+export type FilterOperator = "equals" | "contains" | "gte" | "lte" | "in" | "pendingIfNull";
 
 export interface FilterableColumn {
   column: string;
@@ -37,7 +40,7 @@ export interface EntityConfig {
   groupableColumns: string[];
   /** Default projection for list_entities. */
   defaultSelect: string[];
-  dateColumn?: string; // for trend_series / compare_periods
+  dateColumn?: string; // used by dateRange.ts to filter count_where/sum_where/top_n/list_entities by period
 }
 
 export const ENTITY_ALLOWLIST: Record<string, EntityConfig> = {
@@ -128,6 +131,7 @@ export const ENTITY_ALLOWLIST: Record<string, EntityConfig> = {
     summableColumns: ["qty", "rate"],
     groupableColumns: ["partyName", "productName", "status"],
     defaultSelect: ["id", "orderNo", "firmName", "partyName", "productName", "qty", "rate", "status"],
+    dateColumn: "createdAt",
   },
   // ── Production ── only models with a DIRECT firm column are registered here.
   // ProductionJobCard/ActualRun/Costing/QcCheckpoint/etc. are relation-scoped
@@ -185,13 +189,15 @@ export const ENTITY_ALLOWLIST: Record<string, EntityConfig> = {
   freightpayment_entry: {
     model: "FreightPaymentEntry",
     delegateKey: "freightPaymentEntry",
-    system: "freightpayment",
+    system: "freight-payment",
     firmField: "firmName",
     filterableColumns: {
       transporterName: { column: "transporterName", operator: "contains" },
       vehicleNumber: { column: "vehicleNumber", operator: "contains" },
       partyName: { column: "partyName", operator: "contains" },
       fmsName: { column: "fmsName", operator: "contains" },
+      // ASSUMPTION (confirm with ERP team): a freight payment is pending until actualAt is set.
+      pending: { column: "actualAt", operator: "pendingIfNull" },
     },
     summableColumns: ["amount", "postingAmount", "billingQty"],
     groupableColumns: ["transporterName", "partyName", "fmsName"],
@@ -347,11 +353,63 @@ export const ENTITY_ALLOWLIST: Record<string, EntityConfig> = {
   },
 };
 
+const resolvedConfigs = new Map<string, EntityConfig>();
+
+/**
+ * Returns the entity's config with its firm column added to groupableColumns, so directors can
+ * ask "by firm". This cannot widen access: every query is already narrowed to the user's firms
+ * by applyFirmScope, so a by-firm breakdown only ever shows firms the user may see.
+ */
 export function getEntityConfig(entity: string): EntityConfig | undefined {
-  return ENTITY_ALLOWLIST[entity];
+  if (!Object.prototype.hasOwnProperty.call(ENTITY_ALLOWLIST, entity)) return undefined;
+  if (!isModuleEnabled(ENTITY_ALLOWLIST[entity]!.system)) return undefined; // module not connected
+  let resolved = resolvedConfigs.get(entity);
+  if (!resolved) {
+    const base = ENTITY_ALLOWLIST[entity]!;
+    resolved = base.groupableColumns.includes(base.firmField)
+      ? base
+      : { ...base, groupableColumns: [...base.groupableColumns, base.firmField] };
+    resolvedConfigs.set(entity, resolved);
+  }
+  return resolved;
 }
 
-export const ENTITY_KEYS = Object.keys(ENTITY_ALLOWLIST) as [string, ...string[]];
+/**
+ * Entities of modules connected to the chatbot (scope/enabledModules.ts). This list becomes the
+ * `entity` enum in the tool schemas, so the model is never even offered a disabled module's table.
+ */
+export const ENTITY_KEYS = Object.keys(ENTITY_ALLOWLIST).filter((k) =>
+  isModuleEnabled(ENTITY_ALLOWLIST[k]!.system)
+) as [string, ...string[]];
+
+/**
+ * Markdown list of the entities this user can query and their exact column names, appended to
+ * the system prompt each turn. Without it the model guesses names ("poValue" instead of
+ * "totalPoBasicValue") and gives up on questions it could answer. Generated from the allowlist,
+ * so it can never drift from what the tools accept; only entities in the user's systems appear.
+ */
+export function entityCatalogue(systems: ReadonlySet<string>): string {
+  const lines: string[] = [];
+  for (const key of ENTITY_KEYS) {
+    const config = getEntityConfig(key)!;
+    if (!systems.has(config.system)) continue;
+    const parts = [
+      `sum: ${config.summableColumns.join(", ") || "none"}`,
+      `group by: ${config.groupableColumns.join(", ") || "none"}`,
+      `filter: ${Object.keys(config.filterableColumns).join(", ") || "none"}`,
+      `period filter: ${config.dateColumn ? "yes" : "no"}`,
+    ];
+    lines.push(`- ${key} (${config.system}): ${parts.join("; ")}`);
+  }
+  if (lines.length === 0) return "";
+  return [
+    "## Entities you can query",
+    "",
+    "Use these exact column names with count_where, sum_where, top_n and list_entities. Do not invent other names.",
+    "",
+    ...lines,
+  ].join("\n");
+}
 
 /**
  * Compiles a `filters` object (LLM-supplied) into a Prisma `where` fragment,
@@ -382,6 +440,12 @@ export function compileFilters(entity: EntityConfig, filters: Record<string, unk
       case "lte":
         if (typeof value === "number" || typeof value === "string") where[col.column] = { lte: value };
         break;
+      case "pendingIfNull": {
+        const v = String(value).trim().toLowerCase();
+        if (["true", "yes", "1"].includes(v)) where[col.column] = null;
+        else if (["false", "no", "0"].includes(v)) where[col.column] = { not: null };
+        break;
+      }
       case "in":
         if (Array.isArray(value)) {
           const capped = value.slice(0, col.maxInLength ?? 20);

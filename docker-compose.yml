@@ -1,0 +1,62 @@
+# Production-style stack: Caddy (HTTPS) -> chatbot service -> Redis.
+#
+# Postgres is intentionally NOT included: the chatbot connects to your EXISTING ERP database
+# (read-only role) and its own `chatbot` database on the same server. Point the two
+# connection strings in .env.production at that server (host.docker.internal for a Postgres
+# running on the Docker host, or its real hostname).
+#
+#   cp .env.production.example .env.production   # fill in real values
+#   bash scripts/build-report-fonts.sh           # once; fonts are gitignored
+#   docker compose --env-file .env.production up -d --build
+#
+# Only Caddy publishes ports. The chatbot and Redis are reachable only on the internal network.
+
+services:
+  chatbot:
+    build: .
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      NODE_ENV: production
+      PORT: "5100"
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    expose:
+      - "5100"
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Rate limits and budgets live here; persistence keeps them across restarts.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "volatile-lru"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - chatbot
+    environment:
+      CHAT_DOMAIN: ${CHAT_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  redis-data:
+  caddy-data:
+  caddy-config:

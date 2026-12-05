@@ -14,6 +14,7 @@ import { buildToolset } from "../tools/buildToolset.js";
 import { executeTool, type ToolContext, type ToolCallRecord } from "../tools/execute.js";
 import { wrapToolResultForModel } from "../guard/injection.js";
 import { checkGrounding } from "../guard/grounding.js";
+import { todayIst } from "../tools/dateRange.js";
 
 export interface AgentLoopOptions {
   maxRounds: number;
@@ -33,7 +34,14 @@ export interface AgentStreamSink {
   onToken: (delta: string) => void;
   onToolCallStart: (name: string, args: unknown) => void;
   onToolCallEnd: (name: string, rowCount: number | null, durationMs: number) => void;
+  /** Discard everything streamed so far for this answer (grounding check failed; a retry or safe fallback follows). */
+  onReset?: () => void;
 }
+
+/** Shown instead of an answer that still contains figures/IDs not found in any tool result. */
+export const UNGROUNDED_FALLBACK =
+  "I couldn't verify the figures for this answer against your ERP data, so I'm not showing it. " +
+  "Please try rephrasing or narrowing the question (for example, name the firm or the page).";
 
 export interface AgentTurnResult {
   answerText: string;
@@ -73,6 +81,7 @@ export async function runAgentTurn(
   let promptTokens = 0;
   let completionTokens = 0;
   let finishReason = "stop";
+  let groundingRetried = false;
 
   for (let round = 0; round < opts.maxRounds; round++) {
     const message = sink
@@ -92,7 +101,31 @@ export async function runAgentTurn(
     if (toolCalls.length === 0) {
       // Model produced a final answer — check grounding before returning.
       const answerText = coerceMessageContentToText(message.assistantMessage.content);
-      const grounding = checkGrounding(answerText, toolResultsThisTurn);
+      const grounding = checkGrounding(answerText, toolResultsThisTurn, `${userMessage} ${todayIst()}`);
+      if (!grounding.ok) {
+        sink?.onReset?.();
+        if (!groundingRetried) {
+          // One corrective retry: tell the model exactly which tokens had no source.
+          groundingRetried = true;
+          messages.push({
+            role: "user",
+            content:
+              `Your previous answer contained values not present in any tool result this turn: ` +
+              `${grounding.ungroundedTokens.slice(0, 10).join(", ")}. Call the needed tools, or answer ` +
+              `using only values you have retrieved. Do not mention this correction.`,
+          });
+          continue;
+        }
+        sink?.onToken(UNGROUNDED_FALLBACK);
+        return {
+          answerText: UNGROUNDED_FALLBACK,
+          toolCallRecords,
+          groundingOk: false,
+          ungroundedTokens: grounding.ungroundedTokens,
+          usage: { promptTokens, completionTokens },
+          finishReason: "grounding_failed",
+        };
+      }
       return {
         answerText,
         toolCallRecords,
@@ -103,23 +136,26 @@ export async function runAgentTurn(
       };
     }
 
-    // Execute every requested tool call, in order. (Parallelizing is possible but
-    // deferred — CLAUDE.md's round cap already bounds worst-case latency, and
-    // sequential execution keeps the audit trail's ordering meaningful.)
-    for (const call of toolCalls) {
-      if (call.type !== "function") continue;
-      let args: unknown;
-      try {
-        args = JSON.parse(call.function.arguments);
-      } catch {
-        args = {};
-      }
+    // Independent tool calls run concurrently (they are read-only); results are then
+    // recorded in the model's requested order so the audit trail and rs_N ids stay stable.
+    const functionCalls = toolCalls.filter((c) => c.type === "function");
+    const executed = await Promise.all(
+      functionCalls.map(async (call) => {
+        let args: unknown;
+        try {
+          args = JSON.parse(call.function.arguments);
+        } catch {
+          args = {};
+        }
+        sink?.onToolCallStart(call.function.name, args);
+        const result = await executeTool(call.function.name, args, ctx, allowedNames);
+        sink?.onToolCallEnd(call.function.name, result.record.rowCount, result.record.durationMs);
+        return { call, result };
+      })
+    );
 
-      sink?.onToolCallStart(call.function.name, args);
-      const result = await executeTool(call.function.name, args, ctx, allowedNames);
+    for (const { call, result } of executed) {
       toolCallRecords.push(result.record);
-      sink?.onToolCallEnd(call.function.name, result.record.rowCount, result.record.durationMs);
-
       const payload = result.ok ? result.data : { error: result.error };
       toolResultsThisTurn.push(payload);
       ctx.resultSets.set(`rs_${toolCallRecords.length}`, payload);

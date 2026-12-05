@@ -12,6 +12,7 @@ export interface PanelProps {
   state: WidgetState;
   user: HostUser | null;
   pathname: string;
+  previewMode: boolean;
   onClose: () => void;
   onToggleWide: () => void;
   onNewChat: () => void;
@@ -28,7 +29,7 @@ function firmScopeLabel(user: HostUser | null): string {
 }
 
 export function Panel(props: PanelProps) {
-  const { state, user, pathname, onClose, onToggleWide, onNewChat, onComposerChange, onSend, onStop, onRetry } = props;
+  const { state, user, pathname, previewMode, onClose, onToggleWide, onNewChat, onComposerChange, onSend, onStop, onRetry } = props;
   const [historyOpen, setHistoryOpen] = useState(false);
   const [noticeText, setNoticeText] = useState<string | null>(null);
 
@@ -69,8 +70,10 @@ export function Panel(props: PanelProps) {
             </div>
           </div>
 
+          {previewMode ? <div className="preview-notice">Preview only — sign in through the host app to send messages.</div> : null}
+
           {state.messages.length === 0 ? (
-            <EmptyState pathname={pathname} onPick={(prompt) => onSend(prompt)} />
+            <EmptyState pathname={pathname} disabled={previewMode} onPick={(prompt) => onSend(prompt)} />
           ) : (
             <MessageList
               messages={state.messages}
@@ -87,7 +90,7 @@ export function Panel(props: PanelProps) {
             onSend={() => onSend()}
             onStop={onStop}
             isStreaming={state.isStreaming}
-            disabled={state.isStreaming || state.authError}
+            disabled={state.isStreaming || state.authError || previewMode}
           />
         </>
       )}

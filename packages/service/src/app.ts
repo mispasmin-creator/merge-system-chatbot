@@ -20,9 +20,26 @@ import { classifyMessage } from "./llm/classify.js";
 import { detectLanguage, type Language } from "./lang/detect.js";
 import { refusalText, languageInstruction, detectExplicitLanguageRequest } from "./lang/respond.js";
 import type { ToolContext } from "./tools/execute.js";
-import { loadOrCreateConversation, loadHistory, persistUserMessage, persistAssistantTurn, ConversationNotFoundError } from "./chat/memory.js";
+import { entityCatalogue } from "./tools/entityAllowlist.js";
+import { todayIst } from "./tools/dateRange.js";
+
+function todaySection(): string {
+  return [
+    "## Today",
+    "",
+    `Today is ${todayIst()} (India time). When the user gives a date without a year, use the most recent such date that is not in the future. If a date does not exist (such as 31 February), say so and ask which date they meant instead of guessing.`,
+  ].join("\n");
+}
+import {
+  loadOrCreateConversation,
+  loadHistory,
+  persistUserMessage,
+  persistAssistantTurn,
+  ConversationNotFoundError,
+  BLOCKED_MESSAGE_PLACEHOLDER,
+} from "./chat/memory.js";
 import { checkIpRateLimit, checkUserRateLimit } from "./limits/rateLimit.js";
-import { reserveBudget, debitActualUsage, BudgetExhaustedError } from "./limits/budget.js";
+import { reserveBudget, debitActualUsage, releaseReservation, BudgetExhaustedError } from "./limits/budget.js";
 import { encodeSseEvent, encodeSseHeartbeat, SSE_HEADERS } from "./chat/sse.js";
 import type { Scope } from "./scope/resolveScope.js";
 import { createHash } from "node:crypto";
@@ -172,13 +189,19 @@ export function buildApp(deps: AppDeps) {
 
     let reservation;
     try {
-      reservation = await reserveBudget(deps.redis, scope.loginId, deps.env.DAILY_TOKEN_BUDGET_PER_USER, 1200);
+      reservation = await reserveBudget(deps.redis, scope.loginId, deps.env.DAILY_TOKEN_BUDGET_PER_USER);
     } catch (err) {
       if (err instanceof BudgetExhaustedError) return { refusal: "budget_exhausted" as const };
       throw err;
     }
 
-    const conversation = await loadOrCreateConversation(deps.chat, scope.loginId, conversationId);
+    let conversation;
+    try {
+      conversation = await loadOrCreateConversation(deps.chat, scope.loginId, conversationId);
+    } catch (err) {
+      await releaseReservation(deps.redis, reservation);
+      throw err;
+    }
 
     // An explicit "talk to me in English" outranks detection, because the message
     // stating the request is usually written in the language the user is trying to
@@ -202,26 +225,40 @@ export function buildApp(deps: AppDeps) {
 
     const classifierModel = deps.env.OPENAI_MODEL_CLASSIFIER;
     const openai = getOpenAiClient(deps.env.OPENAI_API_KEY);
-    const classification = await classifyMessage(openai, classifierModel, message);
-
-    await persistUserMessage(deps.chat, conversation.id, message, language);
+    let classification;
+    try {
+      classification = await classifyMessage(openai, classifierModel, message);
+    } catch (err) {
+      await releaseReservation(deps.redis, reservation);
+      throw err;
+    }
 
     if (classification.verdict === "out_of_scope") {
+      await persistUserMessage(deps.chat, conversation.id, message, language);
+      await releaseReservation(deps.redis, reservation);
       return { refusal: "out_of_domain" as const, conversation, language };
     }
     if (classification.verdict === "injection_attempt") {
+      // The blocked text is kept in the audit event only. The conversation stores a placeholder,
+      // because stored messages are replayed to the model as history on the next turn — saving
+      // the raw text would hand the blocked instruction to the main model one turn later.
+      await persistUserMessage(deps.chat, conversation.id, BLOCKED_MESSAGE_PLACEHOLDER, language);
       await deps.chat.auditEvent.create({
         data: {
           loginId: scope.loginId,
           conversationId: conversation.id,
           kind: "injection_attempt",
-          detailJson: JSON.stringify({ reason: classification.reason }),
+          detailJson: JSON.stringify({ reason: classification.reason, message: message.slice(0, 2000) }),
         },
       });
+      await releaseReservation(deps.redis, reservation);
       return { refusal: "injection_attempt" as const, conversation, language };
     }
 
+    // History is loaded BEFORE this turn's message is stored, so the current question reaches the
+    // model once (agentLoop appends it), not twice.
     const history = await loadHistory(deps.chat, conversation.id);
+    await persistUserMessage(deps.chat, conversation.id, message, language);
     // From here the verdict is 'in_scope_erp', 'greeting', or 'meta_request' —
     // all three go to the main model. A bare greeting deserves a normal brief
     // reply, and a meta_request ("talk to me in English", "what can you do?")
@@ -265,7 +302,7 @@ export function buildApp(deps: AppDeps) {
       });
     }
 
-    const systemPrompt = `${await loadSystemPrompt()}\n\n## This turn's language\n\n${pre.languageInstruction}`;
+    const systemPrompt = `${await loadSystemPrompt()}\n\n${entityCatalogue(scope.systems)}\n\n${todaySection()}\n\n## This turn's language\n\n${pre.languageInstruction}`;
     const toolCtx: ToolContext = {
       scope,
       erp: deps.erp,
@@ -303,7 +340,7 @@ export function buildApp(deps: AppDeps) {
       loginId: scope.loginId,
     });
 
-    await debitActualUsage(deps.redis, deps.chat, scope.loginId, pre.reservation!.day, pre.reservation!.reservationKey, 1200, {
+    await debitActualUsage(deps.redis, deps.chat, scope.loginId, pre.reservation!, {
       tokensIn: result.usage.promptTokens,
       tokensOut: result.usage.completionTokens,
       costMicros: 0n,
@@ -381,7 +418,7 @@ export function buildApp(deps: AppDeps) {
             return;
           }
 
-          const systemPrompt = `${await loadSystemPrompt()}\n\n## This turn's language\n\n${pre!.languageInstruction}`;
+          const systemPrompt = `${await loadSystemPrompt()}\n\n${entityCatalogue(scope.systems)}\n\n${todaySection()}\n\n## This turn's language\n\n${pre!.languageInstruction}`;
           const toolCtx: ToolContext = {
             scope,
             erp: deps.erp,
@@ -396,6 +433,7 @@ export function buildApp(deps: AppDeps) {
             onToken: (delta) => enc(encodeSseEvent("token", { t: delta })),
             onToolCallStart: (name, args) => enc(encodeSseEvent("tool_call", { name, args: redactArgsForClient(args) })),
             onToolCallEnd: (name, rowCount, durationMs) => enc(encodeSseEvent("tool_result", { name, rowCount, tookMs: Math.round(durationMs) })),
+            onReset: () => enc(encodeSseEvent("reset", {})),
           };
 
           const abortController = new AbortController();
@@ -430,7 +468,7 @@ export function buildApp(deps: AppDeps) {
             loginId: scope.loginId,
           });
 
-          await debitActualUsage(deps.redis, deps.chat, scope.loginId, pre!.reservation!.day, pre!.reservation!.reservationKey, 1200, {
+          await debitActualUsage(deps.redis, deps.chat, scope.loginId, pre!.reservation!, {
             tokensIn: result.usage.promptTokens,
             tokensOut: result.usage.completionTokens,
             costMicros: 0n,

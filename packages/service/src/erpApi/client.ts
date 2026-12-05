@@ -22,7 +22,7 @@ export class ErpApiError extends Error {
 
 export interface ErpApiClientConfig {
   baseUrl: string;
-  serviceToken: string;
+  serviceToken?: string;
   timeoutMs?: number;
 }
 
@@ -34,6 +34,10 @@ export async function erpApiGet<T>(
   const url = new URL(path.replace(/^\/+/, ""), config.baseUrl.endsWith("/") ? config.baseUrl : `${config.baseUrl}/`);
   for (const [k, v] of Object.entries(query)) {
     if (v !== undefined) url.searchParams.set(k, String(v));
+  }
+
+  if (!config.serviceToken) {
+    throw new ErpApiError("ERP_SERVICE_TOKEN is not configured, so live inventory data is unavailable.");
   }
 
   // Defense in depth: this client must never be the path by which `firm=All`

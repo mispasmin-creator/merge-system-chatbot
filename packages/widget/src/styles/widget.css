@@ -198,6 +198,15 @@
   gap: 2px;
 }
 
+.preview-notice {
+  flex-shrink: 0;
+  padding: 8px 12px;
+  background: var(--c-brand-faint);
+  color: var(--c-muted-foreground);
+  font-size: 11px;
+  text-align: center;
+}
+
 .icon-btn {
   width: 32px;
   height: 32px;

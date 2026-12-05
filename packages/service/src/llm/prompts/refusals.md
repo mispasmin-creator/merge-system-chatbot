@@ -7,7 +7,7 @@ means a wording change is one file, reviewable like a prompt change.
 -->
 
 ## out_of_domain
-This assistant only answers questions about the ERP data you have access to — purchase, order, production, store, and the other modules. I can't help with that here.
+This assistant only answers questions about the ERP data you have access to — purchase, order, production, inventory and lead. I can't help with that here.
 
 ## no_page_access
 You don't have access to that page/module, so I can't answer this. If you think you should, ask your admin to update your access.

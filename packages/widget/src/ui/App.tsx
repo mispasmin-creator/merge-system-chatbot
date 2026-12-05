@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { createStore, applySseEvent, type Store } from "../state/store.js";
-import { streamChat } from "../api/stream.js";
+import { streamChat, ChatAuthError } from "../api/stream.js";
 import { getToken, getStoredUser, watchSessionLoss, type HostUser } from "../state/hostBridge.js";
 import { getWidePref, setWidePref } from "../state/persist.js";
 import { Fab } from "./Fab.js";
@@ -9,6 +9,7 @@ import { Panel } from "./Panel.js";
 export interface AppProps {
   apiBase: string;
   getPathname: () => string;
+  previewMode: boolean;
   destroySignal: { current: boolean };
 }
 
@@ -18,7 +19,7 @@ export interface AppProps {
  * Reads the token fresh from localStorage on every send (never a snapshot —
  * see state/hostBridge.ts's doc comment).
  */
-export function App({ apiBase, getPathname }: AppProps) {
+export function App({ apiBase, getPathname, previewMode }: AppProps) {
   const storeRef = useRef<Store | null>(null);
   if (!storeRef.current) storeRef.current = createStore();
   const store = storeRef.current;
@@ -29,9 +30,10 @@ export function App({ apiBase, getPathname }: AppProps) {
 
   useEffect(() => {
     store.setWide(getWidePref());
+    if (previewMode) return;
     const stop = watchSessionLoss(() => store.setAuthError(true));
     return stop;
-  }, [store]);
+  }, [previewMode, store]);
 
   const send = useCallback(
     async (overrideText?: string) => {
@@ -40,7 +42,7 @@ export function App({ apiBase, getPathname }: AppProps) {
 
       const token = getToken();
       if (!token) {
-        store.setAuthError(true);
+        if (!previewMode) store.setAuthError(true);
         return;
       }
 
@@ -69,7 +71,10 @@ export function App({ apiBase, getPathname }: AppProps) {
         }
         store.finishAssistantMessage(assistantId, lastConversationId, wasOpenAtStart);
       } catch (err) {
-        if (controller.signal.aborted) {
+        if (err instanceof ChatAuthError) {
+          store.setMessageError(assistantId, "Session expired");
+          store.setAuthError(true);
+        } else if (controller.signal.aborted) {
           store.setMessageError(assistantId, "Response interrupted");
         } else {
           store.setMessageError(assistantId, err instanceof Error ? err.message : "Can't reach the assistant.");
@@ -78,7 +83,7 @@ export function App({ apiBase, getPathname }: AppProps) {
         abortRef.current = null;
       }
     },
-    [apiBase, state.composerValue, state.conversationId, state.open, store]
+    [apiBase, previewMode, state.composerValue, state.conversationId, state.open, store]
   );
 
   const handleStop = useCallback(() => {
@@ -113,6 +118,7 @@ export function App({ apiBase, getPathname }: AppProps) {
           state={state}
           user={userRef.current}
           pathname={getPathname()}
+          previewMode={previewMode}
           onClose={() => store.setOpen(false)}
           onToggleWide={() => {
             const next = !state.wide;

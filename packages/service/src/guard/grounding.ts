@@ -24,7 +24,11 @@ export interface GroundingResult {
 // prose, not data claims, and flagging them produces unusable false-positive
 // rates without adding any real safety margin.
 const ID_PATTERN = /\b[A-Z]{1,5}-\d+\b/g;
-const NUMBER_PATTERN = /\b\d{2,}(?:[.,]\d+)?\b/g;
+// Comma-grouped numbers (Western 55,933,063 or Indian 5,59,33,063) are captured whole so they
+// can be compared by value; otherwise a correctly formatted figure splits into fragments
+// ("5,59") that never appear in the raw JSON and a true answer is wrongly rejected.
+const NUMBER_PATTERN = /\b(?:\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d{2,}(?:\.\d+)?)\b/g;
+const HAYSTACK_NUMBER = /-?\d+(?:\.\d+)?/g;
 
 function extractCandidateTokens(text: string): string[] {
   const tokens = new Set<string>();
@@ -36,6 +40,23 @@ function extractCandidateTokens(text: string): string[] {
   return [...tokens];
 }
 
+/**
+ * A number in the answer counts as grounded if, after removing grouping commas, it equals a
+ * number in the tool results exactly or that number rounded to 0, 1 or 2 decimals. This only
+ * accepts presentation changes of a figure the tools really returned, never new figures.
+ */
+function numberIsGrounded(token: string, haystackNumbers: number[]): boolean {
+  const value = Number(token.replace(/,/g, ""));
+  if (!Number.isFinite(value)) return false;
+  return haystackNumbers.some(
+    (h) =>
+      h === value ||
+      Math.round(h) === value ||
+      Math.round(h * 10) / 10 === value ||
+      Math.round(h * 100) / 100 === value,
+  );
+}
+
 function flattenToolResultText(toolResults: unknown[]): string {
   return toolResults.map((r) => JSON.stringify(r)).join(" ");
 }
@@ -44,19 +65,23 @@ function flattenToolResultText(toolResults: unknown[]): string {
  * `toolResults` should be every tool result returned during THIS turn (not
  * prior turns — CLAUDE.md's memory strategy evicts old tool results to
  * digests specifically so grounding stays cheap and turn-scoped).
+ *
+ * `trustedText` is text that is not ERP data but may be repeated back safely: the user's own
+ * message this turn and today's date. Echoing "RI-001" or "31 February" from the question is
+ * not a fabricated claim; without this, refusals and "that date is invalid" replies fail.
  */
-export function checkGrounding(answerText: string, toolResults: unknown[]): GroundingResult {
-  if (toolResults.length === 0) {
-    // No tools were called this turn — nothing to ground against. Only an issue if the
-    // answer contains data-shaped claims, which the caller (agentLoop.ts) decides how
-    // to handle (e.g. permit for a pure greeting/refusal turn).
-    const candidates = extractCandidateTokens(answerText);
-    return candidates.length === 0 ? { ok: true, ungroundedTokens: [] } : { ok: false, ungroundedTokens: candidates };
-  }
-
-  const haystack = flattenToolResultText(toolResults);
+export function checkGrounding(answerText: string, toolResults: unknown[], trustedText = ""): GroundingResult {
   const candidates = extractCandidateTokens(answerText);
-  const ungrounded = candidates.filter((tok) => !haystack.includes(tok));
+  if (candidates.length === 0) return { ok: true, ungroundedTokens: [] };
+
+  const haystack = `${flattenToolResultText(toolResults)} ${trustedText}`;
+  let haystackNumbers: number[] | null = null;
+  const ungrounded = candidates.filter((tok) => {
+    if (haystack.includes(tok)) return false;
+    if (!/^[\d.,]+$/.test(tok)) return true;
+    haystackNumbers ??= [...haystack.matchAll(HAYSTACK_NUMBER)].map((m) => Number(m[0]));
+    return !numberIsGrounded(tok, haystackNumbers);
+  });
 
   return { ok: ungrounded.length === 0, ungroundedTokens: ungrounded };
 }

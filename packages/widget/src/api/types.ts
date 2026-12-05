@@ -42,6 +42,7 @@ export type SseEvent =
   | { event: "tool_call"; data: SseToolCallEvent }
   | { event: "tool_result"; data: SseToolResultEvent }
   | { event: "token"; data: SseTokenEvent }
+  | { event: "reset"; data: Record<string, never> }
   | { event: "done"; data: SseDoneEvent }
   | { event: "error"; data: SseErrorEvent };
 

@@ -179,3 +179,26 @@ describe("resolveScope — determinism and scopeHash", () => {
     expect(a.scopeHash).not.toBe(b.scopeHash);
   });
 });
+
+describe("resolveScope — enabled modules (scope/enabledModules.ts)", () => {
+  test("an admin only gets the enabled modules, never store/payment/etc.", () => {
+    const scope = resolveScope(login({ role: "admin", page_access: "all", firm_name: "all" }));
+    expect([...scope.systems].sort()).toEqual(["inventory", "order", "production", "purchase"]);
+    for (const p of scope.pages) expect(p.startsWith("store:") || p.startsWith("payment:")).toBe(false);
+  });
+
+  test("a user whose only page is in a disabled module gets no access at all", () => {
+    const scope = resolveScope(login({ page_access: JSON.stringify({ "store-issue": { firms: ["Purab"] } }), firm_name: "Purab" }));
+    expect(scope.systems.size).toBe(0);
+    expect(scope.pages.size).toBe(0);
+    expect(scope.firms.size).toBe(0);
+  });
+
+  test("a user with pages in both keeps only the enabled module", () => {
+    const scope = resolveScope(
+      login({ page_access: JSON.stringify({ Indent: { firms: ["Purab"] }, "store-issue": { firms: ["Purab"] } }), firm_name: "Purab" })
+    );
+    expect([...scope.systems]).toEqual(["purchase"]);
+    expect(scope.firms.has("Purab")).toBe(true);
+  });
+});

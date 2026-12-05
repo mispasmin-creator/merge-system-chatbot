@@ -40,39 +40,32 @@ export function isValidDeepLink(system: string, hashPath: string): boolean {
  * Hinglish chips stay in Latin script — the register the app itself ships
  * ("Kahan Ruka Hai" is a production column header) and what users type.
  */
+// Only the modules connected to the assistant (service: scope/enabledModules.ts):
+// Purchase, Order, Production, Inventory, Lead. Pages of other modules get DEFAULT_PROMPTS.
 const SUGGESTED_PROMPTS: Record<string, string[]> = {
   purchase: [
     "Kahan ruka hai — pending indents?",
-    "POs pending lab testing",
-    "Advance payments due this week",
-    "Lab failure kitne hue last 30 days me?",
-  ],
-  store: [
-    "Indents awaiting technical approval",
-    "Kitne POs banane baaki hain?",
-    "Bills not received > 15 days",
+    "Top 5 vendors by lifted quantity this year",
+    "Purchase indents by firm",
   ],
   order: [
-    "Orders pending logistics approval",
-    "PI payment kitna pending hai?",
-    "Retention amounts due",
+    "How many orders did we receive last month?",
+    "Top 5 customers by order value this year",
+    "Is mahine ka total PO value kitna hai?",
   ],
-  production: ["Job cards pending completion", "QC me kya fail hua recently?"],
-  payment: ["Payments pending approval", "Paisa kahan atka hai?"],
-  services: ["Service jobs pending payment", "Is month ke utility bills kitne due hain?"],
-  repair: ["Repair tasks pending", "Vendor ke paas kaunsi machine gayi hai?"],
+  production: ["Production orders by status", "Is mahine kitne production orders bane?"],
   inventory: ["Items below optimum stock", "Purab ka raw material stock kitna hai?"],
   dashboard: [
-    "This month's purchase value by firm",
-    "Top 5 bottlenecks across systems",
+    "This month's order value by firm",
+    "Summary of purchase, order and production this month",
     "Sabse zyada kahan ruka hua hai?",
   ],
 };
 
 const DEFAULT_PROMPTS = [
-  "What's pending in my queue today?",
-  "Kitna pending hai overall?",
-  "Summarize this week's activity",
+  "How many orders did we receive this month?",
+  "Kitne purchase indents pending hain?",
+  "Production orders by status",
   "Mujhe kya kya dikh sakta hai?",
 ];
 
