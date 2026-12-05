@@ -22,7 +22,7 @@ For a non-Next page, use `packages/widget/host-integration/embed-snippet.html`.
 | Script tag | `<script type="module" id="passary-chat-bootstrap" src=".../embed/v1/widget.js" data-api-base=".../v1" data-pathname="...">`. The id and the two `data-` attributes are required. `data-api-base` must end in `/v1`. |
 | Login token | The widget reads `passary_token` (and `passary_user`) from localStorage, then sessionStorage. The host never passes it in. |
 | Route changes | Host dispatches `passary-chat:pathname-changed` with `{ pathname }`. |
-| Deep links | Widget dispatches `passary-chat:navigate` with `{ system, hashPath }`. Host navigates to `/<system>#<hashPath>`. |
+| Deep links | Reserved: the widget can dispatch `passary-chat:navigate` with `{ system, hashPath }` (host navigates to `/<system>#<hashPath>`), but it does not show clickable record links yet, so the event is not sent today. Handling it in the host now means links work as soon as the widget adds them. |
 | Logout | Widget stops when the token disappears; the loader also destroys it and removes the script tag. |
 
 ## Local trial without the real frontend

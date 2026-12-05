@@ -43,5 +43,9 @@ curl https://chat.example.com/readyz         # checks both databases and Redis
 ## Before going live
 - `CORS_ORIGINS` lists only the ERP frontend's real origin (`https://...`), never `*`.
 - `JWT_SECRET` is the production secret, held only in `.env.production`.
-- Run `bun run eval` against the deployed URL and check the pass rate and latency.
-- The Docker build has not been exercised in the environment this was written in (no Docker engine was available). Run the build once on the target server and fix anything environment-specific.
+- `ERP_DATABASE_URL_RO` uses the `chatbot_ro` login, never `postgres`, and keeps `options=-c%20default_transaction_read_only%3Don`.
+- For AWS RDS, add `sslmode=require&sslrootcert=/app/certs/rds-global-bundle.pem` to the ERP URL. The CA bundle is in `certs/` and is copied into the image.
+- In `.env.production`, write values with no space after `=` and no quotes. Docker keeps a leading space as part of the value, which makes `JWT_SECRET` fail to match (every user then gets "Session expired"). The service trims the secrets and database URLs itself, but other values are taken as written.
+- Run `bun run eval` against the deployed URL and check the pass rate and latency (see [HANDOVER.md](HANDOVER.md)).
+
+The image was built and run on 2026-12-05 (Docker 29.10, image about 1.2 GB): it applied the chat migrations, passed the read-only self-test, verified a login token and answered a question end to end.
