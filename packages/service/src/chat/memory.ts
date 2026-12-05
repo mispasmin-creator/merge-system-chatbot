@@ -20,6 +20,9 @@ import type { ToolCallRecord } from "../tools/execute.js";
 
 export const HISTORY_WINDOW_MESSAGES = 16; // last 8 user+assistant pairs, verbatim
 
+/** Stored in place of a message the classifier blocked as an injection attempt (raw text goes to audit_events only). */
+export const BLOCKED_MESSAGE_PLACEHOLDER = "[Message withheld: blocked by the safety check]";
+
 export class ConversationNotFoundError extends Error {
   constructor() {
     super("Conversation not found or does not belong to the caller.");
@@ -46,11 +49,14 @@ export async function loadHistory(
   chat: ChatClient,
   conversationId: string
 ): Promise<OpenAI.Chat.ChatCompletionMessageParam[]> {
-  const priorMessages = await chat.message.findMany({
+  // Newest N, then back into chronological order. (Ordering ascending with `take` returned the
+  // OLDEST N, so in a long conversation the model saw its first messages and none of the recent ones.)
+  const newestFirst = await chat.message.findMany({
     where: { conversationId },
-    orderBy: { createdAt: "asc" },
+    orderBy: { createdAt: "desc" },
     take: HISTORY_WINDOW_MESSAGES,
   });
+  const priorMessages = newestFirst.reverse();
   return priorMessages.map((m) => ({
     role: m.role as "user" | "assistant",
     content: m.content,

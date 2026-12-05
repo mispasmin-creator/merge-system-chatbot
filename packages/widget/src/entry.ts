@@ -29,6 +29,7 @@ declare global {
 export interface WidgetConfig {
   apiBase: string;
   pathname: string;
+  previewMode?: boolean;
 }
 
 function mount(config: WidgetConfig) {
@@ -63,6 +64,7 @@ function mount(config: WidgetConfig) {
     createElement(App, {
       apiBase: config.apiBase,
       getPathname: () => currentPathname,
+      previewMode: config.previewMode ?? false,
       destroySignal: { current: false },
     })
   );

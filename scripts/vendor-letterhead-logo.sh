@@ -12,11 +12,11 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC="$HERE/../master-system-frontend/public/Passary.jpeg"
+SRC="${LOGO_SRC:-$HERE/../master-system-frontend/public/Passary.jpeg}"
 DST="$HERE/packages/report-kit/src/assets/Passary.jpeg"
 
 if [[ ! -f "$SRC" ]]; then
-  echo "ERROR: $SRC not found (expects master-system-frontend as a sibling repo)." >&2
+  echo "ERROR: $SRC not found (expects master-system-frontend as a sibling repo, or set LOGO_SRC=/path/to/logo.jpeg)." >&2
   exit 2
 fi
 

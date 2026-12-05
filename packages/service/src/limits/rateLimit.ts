@@ -1,18 +1,21 @@
 /**
- * Redis-backed sliding-window rate limits (CLAUDE.md §11): per-IP 60/min,
- * per-user 30/min and 300/hr. Fails OPEN if Redis is unreachable (a rate
- * limiter that fails closed turns a Redis outage into a full service outage,
- * which is a worse failure mode than a temporarily unlimited request rate) —
- * this is the one place in the service where "fail open" is the correct
- * choice, unlike every scope/firm-scoping decision, which fails closed.
+ * Sliding-window rate limits (CLAUDE.md §11): per-IP 60/min, per-user 30/min and 300/hr.
+ *
+ * Redis is the shared counter. If Redis is unreachable the limits fall back to an in-process
+ * counter (limits/memoryCounter.ts) instead of switching off: the service stays available
+ * (failing closed would turn a Redis outage into a full outage) but a single user still can't
+ * send unlimited requests and run up OpenAI cost while Redis is down.
  */
 import type Redis from "ioredis";
+import { memIncrBy } from "./memoryCounter.js";
 
 export interface RateLimitResult {
   allowed: boolean;
   remaining: number;
   limit: number;
   windowSeconds: number;
+  /** Which counter decided: "redis" normally, "memory" during a Redis outage. */
+  backend: "redis" | "memory";
 }
 
 async function checkWindow(
@@ -21,24 +24,17 @@ async function checkWindow(
   limit: number,
   windowSeconds: number
 ): Promise<RateLimitResult> {
-  if (!redis) {
-    return { allowed: true, remaining: limit, limit, windowSeconds };
-  }
+  let count: number;
+  let backend: RateLimitResult["backend"] = "redis";
   try {
-    const count = await redis.incr(key);
-    if (count === 1) {
-      await redis.expire(key, windowSeconds);
-    }
-    return {
-      allowed: count <= limit,
-      remaining: Math.max(0, limit - count),
-      limit,
-      windowSeconds,
-    };
+    if (!redis) throw new Error("no redis");
+    count = await redis.incr(key);
+    if (count === 1) await redis.expire(key, windowSeconds);
   } catch {
-    // Redis unreachable — fail open (see module doc comment).
-    return { allowed: true, remaining: limit, limit, windowSeconds };
+    backend = "memory";
+    count = memIncrBy(key, 1, windowSeconds);
   }
+  return { allowed: count <= limit, remaining: Math.max(0, limit - count), limit, windowSeconds, backend };
 }
 
 export async function checkIpRateLimit(redis: Redis | null, ip: string): Promise<RateLimitResult> {

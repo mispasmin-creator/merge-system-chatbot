@@ -14,6 +14,7 @@ import { ENTITY_KEYS, getEntityConfig, compileFilters } from "../entityAllowlist
 import { applyFirmScope } from "../../scope/firmScope.js";
 import { asDelegate, findManyScoped } from "../../repos/base.repo.js";
 import { FirmNotInScopeError } from "../../scope/resolveScope.js";
+import { DateRangeFields, applyDateRange } from "../dateRange.js";
 import { FiltersArraySchema, filtersArrayToRecord, optionalNullable, defaultedNullable } from "../openAiSafeTypes.js";
 
 const ArgsSchema = z
@@ -21,6 +22,7 @@ const ArgsSchema = z
     entity: z.enum(ENTITY_KEYS),
     filters: FiltersArraySchema.describe("Key/value filters, e.g. [{key:'status',value:'Pending'}]."),
     firmFilter: optionalNullable(z.string()),
+    ...DateRangeFields,
     limit: defaultedNullable(z.number().int().min(1).max(50), 20),
   })
   .strict();
@@ -54,6 +56,8 @@ registerTool({
     if (firms.length === 0) return { items: [], rowCount: 0, truncated: false, note: "No firm access." };
 
     const filterWhere = compileFilters(config, filtersArrayToRecord(args.filters));
+    const dateApplied = applyDateRange(config, filterWhere, args);
+    if (!dateApplied.ok) return { error: dateApplied.error, rowCount: 0, truncated: false };
     const where = applyFirmScope(config.model, config.firmField, firms as never, ctx.scope.scopeHash, filterWhere);
     const erp = ctx.erp as unknown as Record<string, unknown>;
 
@@ -63,6 +67,6 @@ registerTool({
       take: args.limit,
     });
 
-    return { items: rows, rowCount: rows.length, truncated };
+    return { items: rows, rowCount: rows.length, truncated, dateRange: dateApplied.dateRange };
   },
 });

@@ -111,6 +111,14 @@ export function createStore() {
     emit();
   }
 
+  function resetText(messageId: string) {
+    state = {
+      ...state,
+      messages: state.messages.map((m) => (m.id === messageId ? { ...m, text: "" } : m)),
+    };
+    emit();
+  }
+
   function addToolCallStart(messageId: string, name: string) {
     state = {
       ...state,
@@ -174,6 +182,7 @@ export function createStore() {
     addUserMessage,
     startAssistantMessage,
     appendToken,
+    resetText,
     addToolCallStart,
     addToolCallEnd,
     finishAssistantMessage,
@@ -198,6 +207,9 @@ export function applySseEvent(store: Store, messageId: string, wasOpenAtStart: b
       break;
     case "token":
       store.appendToken(messageId, event.data.t);
+      break;
+    case "reset":
+      store.resetText(messageId);
       break;
     case "done":
       store.finishAssistantMessage(messageId, null, wasOpenAtStart);

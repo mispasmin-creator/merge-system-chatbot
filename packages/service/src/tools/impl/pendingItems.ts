@@ -1,20 +1,18 @@
 /**
- * The drill-down for pending_by_stage — lists the actual records stuck at a
- * given stage, firm-scoped, capped and paginated via base.repo.ts's standard
- * take/cursor mechanism (max 200, default 50 — see repos/base.repo.ts).
+ * The drill-down for pending_by_stage: lists the actual records pending at one stage of a
+ * workflow, oldest first, firm-scoped and capped. Columns are fixed per workflow
+ * (repos/stageChains.ts itemSelect): identifiers, names, quantities and dates only.
  */
 import { z } from "zod";
 import { registerTool } from "../registry.js";
-import { FirmNotInScopeError } from "../../scope/resolveScope.js";
-import { purchaseIndentsPendingAtStage, PURCHASE_INDENT_STAGES } from "../../repos/purchase.repo.js";
+import { ALL_STAGE_KEYS, PROCESS_CHAINS, PROCESS_KEYS, pendingAtStage } from "../../repos/stageChains.js";
+import { firmsForSystem } from "../firmsForSystem.js";
 import { optionalNullable, defaultedNullable } from "../openAiSafeTypes.js";
-
-const STAGE_KEYS = PURCHASE_INDENT_STAGES.map((s) => s.key) as [string, ...string[]];
 
 const ArgsSchema = z
   .object({
-    system: z.enum(["purchase"]),
-    stage: z.enum(STAGE_KEYS).describe("One of the stage keys returned by pending_by_stage."),
+    process: z.enum(PROCESS_KEYS).describe("The workflow, as in pending_by_stage."),
+    stage: z.enum(ALL_STAGE_KEYS).describe("A stageKey returned by pending_by_stage for this process."),
     firmFilter: optionalNullable(z.string()),
     limit: defaultedNullable(z.number().int().min(1).max(50), 20),
   })
@@ -23,38 +21,28 @@ const ArgsSchema = z
 registerTool({
   name: "pending_items",
   description:
-    "Lists the actual records currently pending at a specific stage (from pending_by_stage). " +
-    "Use this after pending_by_stage to show the user which specific indents/orders/etc. are stuck.",
+    "Lists the actual records currently pending at one stage of a workflow (oldest first). Use " +
+    "after pending_by_stage to show which indents, lifts, orders or dispatches are stuck.",
   argsSchema: ArgsSchema,
-  systems: ["purchase"],
+  systems: ["purchase", "order"],
   async handler(args, ctx) {
-    const allPurchasePages = [...ctx.scope.pages].filter((p) => p.startsWith("purchase:"));
-    const unioned = new Set<string>();
-    for (const p of allPurchasePages) {
-      for (const f of ctx.scope.pageFirms.get(p) ?? []) unioned.add(f);
+    const chain = PROCESS_CHAINS[args.process]!;
+    const stage = chain.stages.find((s) => s.key === args.stage);
+    if (!stage) {
+      return {
+        error: `"${args.stage}" is not a stage of ${args.process}. Use one of: ${chain.stages.map((s) => s.key).join(", ")}.`,
+        rowCount: 0,
+        truncated: false,
+      };
     }
-
-    let firms = [...unioned];
-    if (args.firmFilter) {
-      const resolved = firms.find((f) => f.toLowerCase() === args.firmFilter!.toLowerCase());
-      if (!resolved) {
-        return { error: new FirmNotInScopeError(args.firmFilter).message, rowCount: 0, truncated: false };
-      }
-      firms = [resolved];
+    if (!ctx.scope.systems.has(chain.system)) {
+      return { error: `You don't have access to ${chain.label}.`, rowCount: 0, truncated: false };
     }
+    const firms = firmsForSystem(ctx.scope, chain.system, args.firmFilter);
+    if (!firms.ok) return { error: firms.error, rowCount: 0, truncated: false };
+    if (firms.firms.length === 0) return { items: [], rowCount: 0, truncated: false, note: "No firm access for this module." };
 
-    if (firms.length === 0) {
-      return { items: [], rowCount: 0, truncated: false, note: "No purchase firm access." };
-    }
-
-    const { rows, truncated } = await purchaseIndentsPendingAtStage(
-      ctx.erp,
-      args.stage as never,
-      firms as never,
-      ctx.scope.scopeHash,
-      args.limit
-    );
-
-    return { items: rows, rowCount: rows.length, truncated };
+    const { rows, truncated } = await pendingAtStage(ctx.erp, chain, stage, firms.firms, ctx.scope.scopeHash, args.limit);
+    return { process: chain.key, stage: stage.label, items: rows, rowCount: rows.length, truncated };
   },
 });

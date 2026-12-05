@@ -4,6 +4,7 @@ import { ENTITY_KEYS, getEntityConfig, compileFilters } from "../entityAllowlist
 import { applyFirmScope } from "../../scope/firmScope.js";
 import { asDelegate, countScoped, groupByScoped } from "../../repos/base.repo.js";
 import { FirmNotInScopeError } from "../../scope/resolveScope.js";
+import { DateRangeFields, applyDateRange } from "../dateRange.js";
 import { FiltersArraySchema, filtersArrayToRecord, optionalNullable } from "../openAiSafeTypes.js";
 
 const ArgsSchema = z
@@ -12,6 +13,7 @@ const ArgsSchema = z
     filters: FiltersArraySchema.describe("Key/value filters, e.g. [{key:'status',value:'Pending'}]."),
     groupBy: optionalNullable(z.string()).describe("A groupable column for this entity, e.g. 'status' or 'vendorName'."),
     firmFilter: optionalNullable(z.string()),
+    ...DateRangeFields,
   })
   .strict();
 
@@ -43,21 +45,23 @@ registerTool({
     if (firms.length === 0) return { count: 0, rowCount: 1, truncated: false, note: "No firm access." };
 
     const filterWhere = compileFilters(config, filtersArrayToRecord(args.filters));
+    const dateApplied = applyDateRange(config, filterWhere, args);
+    if (!dateApplied.ok) return { error: dateApplied.error, rowCount: 0, truncated: false };
     const where = applyFirmScope(config.model, config.firmField, firms as never, ctx.scope.scopeHash, filterWhere);
     const erp = ctx.erp as unknown as Record<string, unknown>;
 
     if (args.groupBy) {
       if (!config.groupableColumns.includes(args.groupBy)) {
-        return { error: `"${args.groupBy}" is not a groupable column for ${args.entity}.`, rowCount: 0, truncated: false };
+        return { error: `"${args.groupBy}" is not a groupable column for ${args.entity}. Use one of: ${config.groupableColumns.join(", ")}.`, rowCount: 0, truncated: false };
       }
       const rows = await groupByScoped(asDelegate(erp[config.delegateKey]), config.model, where, ctx.scope.scopeHash, {
         by: [args.groupBy],
         _count: { _all: true },
       });
-      return { groups: rows, rowCount: (rows as unknown[]).length, truncated: false };
+      return { groups: rows, rowCount: (rows as unknown[]).length, truncated: false, dateRange: dateApplied.dateRange };
     }
 
     const count = await countScoped(asDelegate(erp[config.delegateKey]), config.model, where, ctx.scope.scopeHash);
-    return { count, rowCount: 1, truncated: false };
+    return { count, rowCount: 1, truncated: false, dateRange: dateApplied.dateRange };
   },
 });

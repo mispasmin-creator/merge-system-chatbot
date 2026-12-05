@@ -9,7 +9,7 @@
  * far end reads them.
  */
 
-export type SseEventName = "meta" | "tool_call" | "tool_result" | "token" | "citation" | "artifact" | "done" | "error";
+export type SseEventName = "meta" | "tool_call" | "tool_result" | "token" | "reset" | "citation" | "artifact" | "done" | "error";
 
 export function encodeSseEvent(event: SseEventName, data: unknown): string {
   const payload = typeof data === "string" ? data : JSON.stringify(data);

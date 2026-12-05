@@ -25,3 +25,9 @@ build/
 coverage/
 
 bun.lockb
+.env.production
+
+# Database dumps contain real company data and logins: never commit them
+*.dump
+*.backup
+*.sql.gz

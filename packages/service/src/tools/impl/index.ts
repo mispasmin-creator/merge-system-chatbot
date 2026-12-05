@@ -24,3 +24,4 @@ import "./sumWhere.js";
 import "./topN.js";
 import "./generateReport.js";
 import "./listEntities.js";
+import "./businessSummary.js";

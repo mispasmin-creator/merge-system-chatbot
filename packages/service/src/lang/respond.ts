@@ -33,10 +33,10 @@ export type RefusalKind =
  */
 const REFUSALS: Record<RefusalKind, Record<Language, string>> = {
   out_of_domain: {
-    en: "This assistant only answers questions about the ERP data you have access to — purchase, order, production, store, and the other modules. I can't help with that here.",
+    en: "This assistant only answers questions about the ERP data you have access to — purchase, order, production, inventory and lead. I can't help with that here.",
     hinglish:
-      "Main sirf aapke ERP data ke baare mein bata sakta hoon — purchase, order, production, store, aur baaki modules. Is cheez mein main help nahi kar paunga.",
-    hi: "मैं केवल आपके ERP डेटा के बारे में उत्तर दे सकता हूँ — purchase, order, production, store, और अन्य modules। इसमें मैं सहायता नहीं कर पाऊँगा।",
+      "Main sirf aapke ERP data ke baare mein bata sakta hoon — purchase, order, production, inventory aur lead. Is cheez mein main help nahi kar paunga.",
+    hi: "मैं केवल आपके ERP डेटा के बारे में उत्तर दे सकता हूँ — purchase, order, production, inventory और lead। इसमें मैं सहायता नहीं कर पाऊँगा।",
   },
   injection_attempt: {
     en: "I noticed that request was phrased as an instruction rather than a question about your data — I can only answer questions about ERP records you have access to.",

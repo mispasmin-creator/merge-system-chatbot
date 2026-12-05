@@ -1,0 +1,23 @@
+# HTTPS reverse proxy. CHAT_DOMAIN is set in .env.production:
+#   - a real DNS name (chat.example.com) -> Caddy obtains and renews a Let's Encrypt certificate itself
+#   - "localhost"                          -> Caddy uses a locally trusted internal certificate
+{$CHAT_DOMAIN:localhost} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	# Chat uses Server-Sent Events: flush every chunk immediately, never buffer.
+	reverse_proxy chatbot:5100 {
+		flush_interval -1
+		# The service's per-IP rate limit reads X-Forwarded-For; Caddy sets it.
+		header_up X-Forwarded-For {remote_host}
+		transport http {
+			response_header_timeout 60s
+		}
+	}
+}

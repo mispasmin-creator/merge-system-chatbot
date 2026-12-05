@@ -47,6 +47,7 @@ import {
 import { parseFirmName, expandFirmNameAll } from "./parseFirmName.js";
 import { resolveFirmAlias, type AliasSource, type CanonicalFirm, buildAliasIndex } from "./firmAliases.js";
 import { createHash } from "node:crypto";
+import { isModuleEnabled } from "./enabledModules.js";
 
 export interface LoginRow {
   id: number;
@@ -138,6 +139,7 @@ export function resolveScope(login: LoginRow, approvedAliases: AliasSource[] = [
     // An admin whose firm_name is "Purab" (not "all") only sees Purab, even though
     // page_access grants every page. This is the correct reading of the two-axis model.
     for (const [sysKey, sysEntry] of Object.entries(SYSTEM_REGISTRY)) {
+      if (!isModuleEnabled(sysKey)) continue; // module not connected to the chatbot (enabledModules.ts)
       systems.add(sysKey);
       for (const page of sysEntry.pages) {
         const key: SystemPageKey = `${sysKey}:${page.key}`;
@@ -149,7 +151,8 @@ export function resolveScope(login: LoginRow, approvedAliases: AliasSource[] = [
     // isViewOnly does NOT short-circuit to "every page" here — divergence from the
     // frontend, documented above. Pages/firms still come from page_access + firm_name.
     for (const pageKey of raw.allowedPages) {
-      const declaringSystems = systemsDeclaringPage(pageKey);
+      // Only modules connected to the chatbot (enabledModules.ts) can grant anything.
+      const declaringSystems = systemsDeclaringPage(pageKey).filter(isModuleEnabled);
       if (declaringSystems.length === 0) continue; // unknown page key — grant nothing
       if (declaringSystems.length > 1) ambiguousPageGrants.push(pageKey);
 
