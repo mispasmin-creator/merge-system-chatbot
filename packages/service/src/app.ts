@@ -314,15 +314,22 @@ export function buildApp(deps: AppDeps) {
     };
 
     const start = performance.now();
-    const result = await runAgentTurn(
-      pre.openai!,
-      systemPrompt,
-      pre.history!,
-      parsed.data.message,
-      scope,
-      toolCtx,
-      { maxRounds: deps.env.MAX_TOOL_ROUNDS, maxCompletionTokens: 1200, model: deps.env.OPENAI_MODEL }
-    );
+    let result;
+    try {
+      result = await runAgentTurn(
+        pre.openai!,
+        systemPrompt,
+        pre.history!,
+        parsed.data.message,
+        scope,
+        toolCtx,
+        { maxRounds: deps.env.MAX_TOOL_ROUNDS, maxCompletionTokens: 1200, model: deps.env.OPENAI_MODEL }
+      );
+    } catch (err) {
+      // Failed answer: give the budget reservation back instead of leaving it charged.
+      await releaseReservation(deps.redis, pre.reservation!).catch(() => {});
+      throw err;
+    }
     const latencyMs = Math.round(performance.now() - start);
 
     await persistAssistantTurn(deps.chat, {
@@ -408,6 +415,7 @@ export function buildApp(deps: AppDeps) {
         };
 
         const heartbeat = setInterval(() => enc(encodeSseHeartbeat()), 15_000);
+        let settled = false; // true once real usage has replaced the budget reservation
 
         try {
           enc(encodeSseEvent("meta", { conversationId: pre!.conversation?.id, language: pre!.language, scopeHash: scope.scopeHash, requestId }));
@@ -474,8 +482,12 @@ export function buildApp(deps: AppDeps) {
             costMicros: 0n,
           });
 
+          settled = true;
           enc(encodeSseEvent("done", { finishReason: result.finishReason, usage: result.usage }));
         } catch (err) {
+          // The answer failed or the user left mid-answer: give the reservation back, or every
+          // interrupted answer would permanently use up TURN_RESERVATION_TOKENS of the daily budget.
+          if (!settled && pre!.reservation) await releaseReservation(deps.redis, pre!.reservation).catch(() => {});
           const aborted = c.req.raw.signal.aborted;
           enc(
             encodeSseEvent("error", {
