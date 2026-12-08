@@ -1,6 +1,8 @@
 import { lazy, Suspense } from "react";
 import type { ChatMessage } from "../state/store.js";
+import type { ReportArtifactMeta } from "../api/types.js";
 import { ToolTrace } from "./ToolTrace.js";
+import { ReportCard } from "./ReportCard.js";
 import { CopyIcon } from "./icons.js";
 
 const Markdown = lazy(() => import("./Markdown.js"));
@@ -9,9 +11,10 @@ export interface BubbleProps {
   message: ChatMessage;
   onCopy: (text: string) => void;
   onRetry: () => void;
+  onDownloadArtifact: (artifact: ReportArtifactMeta, save?: boolean) => Promise<void>;
 }
 
-export function Bubble({ message, onCopy, onRetry }: BubbleProps) {
+export function Bubble({ message, onCopy, onRetry, onDownloadArtifact }: BubbleProps) {
   if (message.role === "user") {
     return <div className="bubble-user">{message.text}</div>;
   }
@@ -26,6 +29,13 @@ export function Bubble({ message, onCopy, onRetry }: BubbleProps) {
           </Suspense>
         ) : null}
         {message.streaming ? <span className="stream-cursor" /> : null}
+        {message.artifacts.length > 0 ? (
+          <div className="report-cards">
+            {message.artifacts.map((artifact) => (
+              <ReportCard key={artifact.artifactId} artifact={artifact} onDownload={onDownloadArtifact} />
+            ))}
+          </div>
+        ) : null}
         {message.error ? (
           <div style={{ marginTop: 4 }}>
             <span style={{ color: "var(--c-destructive)", fontSize: 12 }}>

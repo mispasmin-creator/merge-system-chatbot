@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { createStore, applySseEvent, type Store } from "../state/store.js";
 import { streamChat, ChatAuthError } from "../api/stream.js";
+import { downloadReportArtifact, ChatApiAuthError } from "../api/client.js";
+import type { ReportArtifactMeta } from "../api/types.js";
 import { getToken, getStoredUser, watchSessionLoss, type HostUser } from "../state/hostBridge.js";
 import { getWidePref, setWidePref } from "../state/persist.js";
 import { Fab } from "./Fab.js";
@@ -98,6 +100,25 @@ export function App({ apiBase, getPathname, previewMode }: AppProps) {
     [state.messages, send]
   );
 
+  const handleDownloadArtifact = useCallback(
+    async (artifact: ReportArtifactMeta, save?: boolean) => {
+      const token = getToken();
+      if (!token) {
+        if (!previewMode) store.setAuthError(true);
+        throw new Error("Session expired — sign in again to download this report.");
+      }
+      try {
+        await downloadReportArtifact(apiBase, token, artifact, save);
+      } catch (err) {
+        if (err instanceof ChatApiAuthError) {
+          store.setAuthError(true);
+        }
+        throw err;
+      }
+    },
+    [apiBase, previewMode, store]
+  );
+
   if (state.authError) {
     return (
       <>
@@ -130,6 +151,7 @@ export function App({ apiBase, getPathname, previewMode }: AppProps) {
           onSend={send}
           onStop={handleStop}
           onRetry={handleRetry}
+          onDownloadArtifact={handleDownloadArtifact}
         />
       ) : null}
       <Fab open={state.open} hasUnread={state.hasUnread} onToggle={() => store.setOpen(!state.open)} />

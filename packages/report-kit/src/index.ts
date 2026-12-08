@@ -9,10 +9,16 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import { ReportSpec, type ReportSpecType } from "./spec/schema.js";
 import { ensureFontsRegistered } from "./chrome/theme.js";
 import { TabularListingDoc } from "./templates/TabularListing.js";
+import { renderTabularExcel } from "./templates/TabularExcel.js";
 import type { RenderContext } from "./chrome/MetadataBlock.js";
+import { flattenRows } from "./primitives/flatten.js";
+
+export { flattenRows } from "./primitives/flatten.js";
+export { computeAnalytics } from "./primitives/analytics.js";
 
 export type { ReportSpecType, RenderContext };
 export { ReportSpec } from "./spec/schema.js";
+export type ReportFormat = "pdf" | "xlsx";
 
 export interface ResultSet {
   rows: Array<Record<string, unknown>>;
@@ -32,44 +38,48 @@ export class UnknownResultSetError extends Error {
   }
 }
 
+function validateAndResolve(rawSpec: unknown, resultSets: Record<string, ResultSet>) {
+  const parsed = ReportSpec.safeParse(rawSpec);
+  if (!parsed.success) {
+    throw new InvalidReportSpecError(parsed.error.issues);
+  }
+  const spec = parsed.data;
+  const resultSet = resultSets[spec.dataRef.resultSetId];
+  if (!resultSet) {
+    throw new UnknownResultSetError(spec.dataRef.resultSetId);
+  }
+  if (spec.template !== "TABULAR_LISTING") {
+    throw new InvalidReportSpecError(`Template "${spec.template}" is not yet implemented.`);
+  }
+  // Aggregate tools return nested groupBy rows ({_sum:{qty}}); flatten so column keys resolve.
+  return { spec, rows: flattenRows(resultSet.rows) };
+}
+
 /**
  * Validates `rawSpec` (the model's tool-call arguments), resolves its
  * dataRef against `resultSets` (NEVER against inline rows — see the module
- * doc comment on spec/schema.ts), and renders. Callers wanting the "repair
- * once, then degrade to TABULAR_LISTING" behavior described in CLAUDE.md
- * should catch InvalidReportSpecError and retry with a corrected/simplified
- * spec themselves — this function does exactly one validate-and-render pass.
+ * doc comment on spec/schema.ts), and renders a PDF buffer.
  */
 export async function renderReport(
   rawSpec: unknown,
   resultSets: Record<string, ResultSet>,
   ctx: RenderContext
 ): Promise<Buffer> {
-  const parsed = ReportSpec.safeParse(rawSpec);
-  if (!parsed.success) {
-    throw new InvalidReportSpecError(parsed.error.issues);
-  }
-  const spec = parsed.data;
-
+  const { spec, rows } = validateAndResolve(rawSpec, resultSets);
   ensureFontsRegistered();
-
-  const resultSet = resultSets[spec.dataRef.resultSetId];
-  if (!resultSet) {
-    throw new UnknownResultSetError(spec.dataRef.resultSetId);
-  }
-
-  const doc = buildDocument(spec, resultSet.rows, ctx);
+  const doc = TabularListingDoc({ spec, rows, ctx });
   return renderToBuffer(doc);
 }
 
-function buildDocument(spec: ReportSpecType, rows: Array<Record<string, unknown>>, ctx: RenderContext) {
-  switch (spec.template) {
-    case "TABULAR_LISTING":
-      return TabularListingDoc({ spec, rows, ctx });
-    // BOTTLENECK_QUEUE, KPI_SUMMARY, ENTITY_DETAIL, PERIOD_COMPARISON follow
-    // the same shape as TABULAR_LISTING and are the next archetypes to add —
-    // each is its own file under templates/, registered here.
-    default:
-      throw new InvalidReportSpecError(`Template "${spec.template}" is not yet implemented.`);
-  }
+/**
+ * Validates `rawSpec`, resolves its dataRef against `resultSets`, and renders
+ * an Excel (.xlsx) workbook buffer using ExcelJS.
+ */
+export async function renderExcelReport(
+  rawSpec: unknown,
+  resultSets: Record<string, ResultSet>,
+  ctx: RenderContext
+): Promise<Buffer> {
+  const { spec, rows } = validateAndResolve(rawSpec, resultSets);
+  return renderTabularExcel(spec, rows, ctx);
 }

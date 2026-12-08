@@ -165,19 +165,41 @@ model UnresolvedTerm {
 }
 
 model ReportArtifact {
-  id          String    @id @default(cuid()) // ULID recommended at generation time
-  loginId     Int
-  archetype   String
-  title       String
-  format      String    // pdf | xlsx | csv
-  rowCount    Int
-  payload     Bytes
-  createdAt   DateTime  @default(now())
-  expiresAt   DateTime
-  downloadLog String?   // JSON array of {at, byLoginId}
+  id             String    @id @default(cuid()) // ULID recommended at generation time
+  loginId        Int
+  conversationId String?
+  archetype      String
+  title          String
+  filename       String    @default("report.pdf")
+  format         String    // pdf | xlsx | csv
+  mimeType       String    @default("application/pdf")
+  rowCount       Int
+  firmScopeJson  String?   // JSON array of canonical firms covered by this report
+  specJson       String?   // normalized ReportSpec JSON (without rows) for cross-format re-export
+  resultSetRefId String?   // optional ConversationResultSet id for cross-turn re-export
+  payload        Bytes
+  createdAt      DateTime  @default(now())
+  expiresAt      DateTime
+  downloadLog    String?   // JSON array of {at, byLoginId}
 
   @@index([loginId, createdAt])
+  @@index([conversationId, createdAt])
   @@map("report_artifacts")
+}
+
+model ConversationResultSet {
+  id             String   @id @default(cuid())
+  conversationId String
+  loginId        Int
+  toolName       String
+  rowsJson       String   // firm-scoped, column-projected rows captured from a tool call
+  firmScopeJson  String   // JSON array of canonical firms in scope when captured
+  createdAt      DateTime @default(now())
+  expiresAt      DateTime
+
+  @@index([conversationId, createdAt])
+  @@index([loginId, createdAt])
+  @@map("conversation_result_sets")
 }
 
 model EvalCase {

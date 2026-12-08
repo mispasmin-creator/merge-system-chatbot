@@ -11,6 +11,7 @@ import type { PrismaClient as ChatClient } from "../../generated/chat-client/ind
 import type Redis from "ioredis";
 import type { Scope } from "../scope/resolveScope.js";
 import type { ErpApiClientConfig } from "../erpApi/client.js";
+import type { ReportArtifactMeta } from "../reports/artifacts.js";
 import { getTool } from "./registry.js";
 import { scanOutputForLeaks } from "../guard/outputScan.js";
 
@@ -26,6 +27,12 @@ export interface ToolContext {
   erpApiConfig: ErpApiClientConfig;
   /** Populated by generate_report to reference this turn's tool results by id — never re-queried. */
   resultSets: Map<string, unknown>;
+  /** Optional map of resultSetId -> source tool name for cross-turn report metadata. */
+  resultSetSources?: Map<string, string>;
+  /** Current conversation ID, used to associate generated reports for follow-up retrieval. */
+  conversationId?: string;
+  /** Report artifacts generated or retrieved during this turn, emitted as SSE `artifact` events. */
+  generatedArtifacts?: ReportArtifactMeta[];
   requestId: string;
 }
 

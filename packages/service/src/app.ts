@@ -42,6 +42,13 @@ import { checkIpRateLimit, checkUserRateLimit } from "./limits/rateLimit.js";
 import { reserveBudget, debitActualUsage, releaseReservation, BudgetExhaustedError } from "./limits/budget.js";
 import { encodeSseEvent, encodeSseHeartbeat, SSE_HEADERS } from "./chat/sse.js";
 import type { Scope } from "./scope/resolveScope.js";
+import {
+  isFirmScopeAuthorized,
+  isValidArtifactId,
+  mimeTypeForFormat,
+  parseRouteFormatParam,
+  type ReportFormat,
+} from "./reports/artifacts.js";
 import { createHash } from "node:crypto";
 import path from "node:path";
 
@@ -71,7 +78,7 @@ export function buildApp(deps: AppDeps) {
       origin: deps.env.CORS_ORIGINS,
       credentials: false, // auth is a Bearer header, not a cookie — no Access-Control-Allow-Credentials needed
       allowHeaders: ["Authorization", "Content-Type", "X-Chat-Session"],
-      exposeHeaders: ["X-Request-Id"],
+      exposeHeaders: ["X-Request-Id", "Content-Disposition"],
     })
   );
 
@@ -156,6 +163,14 @@ export function buildApp(deps: AppDeps) {
       ambiguousPageGrants: scope.ambiguousPageGrants,
       scopeHash: scope.scopeHash,
     });
+  });
+
+  app.get("/v1/reports/:reportId/:format", auth, async (c) => {
+    return handleReportDownload(c, deps.chat, c.req.param("reportId") ?? "", c.req.param("format"));
+  });
+
+  app.get("/v1/reports/:reportId", auth, async (c) => {
+    return handleReportDownload(c, deps.chat, c.req.param("reportId") ?? "");
   });
 
   const ChatRequestSchema = z.object({
@@ -302,7 +317,8 @@ export function buildApp(deps: AppDeps) {
       });
     }
 
-    const systemPrompt = `${await loadSystemPrompt()}\n\n${entityCatalogue(scope.systems)}\n\n${todaySection()}\n\n## This turn's language\n\n${pre.languageInstruction}`;
+    const reportsContext = await conversationReportsSection(deps.chat, pre.conversation.id, scope.loginId);
+    const systemPrompt = `${await loadSystemPrompt()}\n\n${entityCatalogue(scope.systems)}\n\n${todaySection()}${reportsContext}\n\n## This turn's language\n\n${pre.languageInstruction}`;
     const toolCtx: ToolContext = {
       scope,
       erp: deps.erp,
@@ -310,6 +326,9 @@ export function buildApp(deps: AppDeps) {
       redis: deps.redis,
       erpApiConfig: { baseUrl: deps.env.ERP_API_BASE_URL, serviceToken: deps.env.ERP_SERVICE_TOKEN },
       resultSets: new Map(),
+      resultSetSources: new Map(),
+      conversationId: pre.conversation.id,
+      generatedArtifacts: [],
       requestId: `${scope.loginId}-${Date.now()}`,
     };
 
@@ -358,6 +377,7 @@ export function buildApp(deps: AppDeps) {
       answer: result.answerText,
       language: pre.language,
       toolCalls: result.toolCallRecords.map((r) => ({ name: r.name, rowCount: r.rowCount, durationMs: r.durationMs })),
+      artifacts: toolCtx.generatedArtifacts ?? [],
       groundingOk: result.groundingOk,
       usage: result.usage,
     });
@@ -426,7 +446,8 @@ export function buildApp(deps: AppDeps) {
             return;
           }
 
-          const systemPrompt = `${await loadSystemPrompt()}\n\n${entityCatalogue(scope.systems)}\n\n${todaySection()}\n\n## This turn's language\n\n${pre!.languageInstruction}`;
+          const reportsContext = await conversationReportsSection(deps.chat, pre!.conversation.id, scope.loginId);
+          const systemPrompt = `${await loadSystemPrompt()}\n\n${entityCatalogue(scope.systems)}\n\n${todaySection()}${reportsContext}\n\n## This turn's language\n\n${pre!.languageInstruction}`;
           const toolCtx: ToolContext = {
             scope,
             erp: deps.erp,
@@ -434,6 +455,9 @@ export function buildApp(deps: AppDeps) {
             redis: deps.redis,
             erpApiConfig: { baseUrl: deps.env.ERP_API_BASE_URL, serviceToken: deps.env.ERP_SERVICE_TOKEN },
             resultSets: new Map(),
+            resultSetSources: new Map(),
+            conversationId: pre!.conversation.id,
+            generatedArtifacts: [],
             requestId,
           };
 
@@ -483,6 +507,9 @@ export function buildApp(deps: AppDeps) {
           });
 
           settled = true;
+          for (const artifact of toolCtx.generatedArtifacts ?? []) {
+            enc(encodeSseEvent("artifact", artifact));
+          }
           enc(encodeSseEvent("done", { finishReason: result.finishReason, usage: result.usage }));
         } catch (err) {
           // The answer failed or the user left mid-answer: give the reservation back, or every
@@ -522,4 +549,117 @@ function redactArgsForClient(args: unknown): unknown {
 
 export async function runBootSelfTests(deps: AppDeps): Promise<void> {
   await assertReadOnlyRole(deps.erp);
+}
+
+async function conversationReportsSection(
+  chat: ChatClient,
+  conversationId: string,
+  loginId: number
+): Promise<string> {
+  if (!chat?.reportArtifact?.findMany) return "";
+  try {
+    const recent = await chat.reportArtifact.findMany({
+      where: {
+        conversationId,
+        loginId,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: { id: true, title: true, filename: true, format: true, rowCount: true },
+    });
+    if (recent.length === 0) return "";
+    const lines = recent.map(
+      (r) => `- [${r.format.toUpperCase()}] "${r.title}" (${r.filename}, ${r.rowCount} rows, id: ${r.id})`
+    );
+    return [
+      "",
+      "",
+      "## Reports already generated in this conversation",
+      "",
+      ...lines,
+      "If the user asks where a report/PDF/Excel is or asks for the same report in another format, call `get_conversation_reports`.",
+    ].join("\n");
+  } catch {
+    return "";
+  }
+}
+
+async function handleReportDownload(
+  c: { get: (k: "scope") => Scope; json: (data: unknown, status?: number) => Response },
+  chat: ChatClient,
+  reportId: string,
+  formatParam?: string
+): Promise<Response> {
+  if (!isValidArtifactId(reportId)) {
+    return c.json({ error: "Invalid report ID" }, 400);
+  }
+
+  let requestedFormat: ReportFormat | null = null;
+  if (formatParam !== undefined) {
+    requestedFormat = parseRouteFormatParam(formatParam);
+    if (!requestedFormat) {
+      return c.json({ error: "Unsupported report format" }, 400);
+    }
+  }
+
+  const scope = c.get("scope");
+  const artifact = await chat.reportArtifact.findUnique({
+    where: { id: reportId },
+    select: {
+      id: true,
+      loginId: true,
+      filename: true,
+      format: true,
+      mimeType: true,
+      firmScopeJson: true,
+      payload: true,
+      expiresAt: true,
+      downloadLog: true,
+    },
+  });
+
+  if (!artifact || artifact.loginId !== scope.loginId) {
+    return c.json({ error: "Report not found" }, 404);
+  }
+
+  if (artifact.expiresAt <= new Date()) {
+    return c.json({ error: "Report has expired. Please generate a new report." }, 410);
+  }
+
+  if (!isFirmScopeAuthorized(artifact.firmScopeJson, scope)) {
+    return c.json({ error: "You do not have permission to access this report." }, 403);
+  }
+
+  const actualFormat: ReportFormat = artifact.format === "xlsx" ? "xlsx" : "pdf";
+  if (requestedFormat && actualFormat !== requestedFormat) {
+    return c.json({ error: "Report format not found" }, 404);
+  }
+
+  try {
+    const existingLog = artifact.downloadLog ? (JSON.parse(artifact.downloadLog) as unknown[]) : [];
+    const nextLog = [...(Array.isArray(existingLog) ? existingLog.slice(-19) : []), { at: new Date().toISOString(), byLoginId: scope.loginId }];
+    await chat.reportArtifact.update({
+      where: { id: artifact.id },
+      data: { downloadLog: JSON.stringify(nextLog) },
+    });
+  } catch {
+    /* download audit update is best-effort; never block the file download */
+  }
+
+  const safeFilename = (artifact.filename || `report.${actualFormat}`).replace(/["\r\n\\/]/g, "_");
+  const disposition = actualFormat === "pdf" ? `inline; filename="${safeFilename}"` : `attachment; filename="${safeFilename}"`;
+  const contentType = artifact.mimeType || mimeTypeForFormat(actualFormat);
+  const body = new Uint8Array(artifact.payload);
+
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "Content-Type": contentType,
+      "Content-Disposition": disposition,
+      "Content-Length": String(body.byteLength),
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }

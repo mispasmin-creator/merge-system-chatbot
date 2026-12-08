@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { WidgetState } from "../state/store.js";
 import type { HostUser } from "../state/hostBridge.js";
+import type { ReportArtifactMeta } from "../api/types.js";
 import { MessageList } from "./MessageList.js";
 import { EmptyState } from "./EmptyState.js";
 import { Composer } from "./Composer.js";
@@ -20,6 +21,7 @@ export interface PanelProps {
   onSend: (text?: string) => void;
   onStop: () => void;
   onRetry: (messageId: string) => void;
+  onDownloadArtifact: (artifact: ReportArtifactMeta, save?: boolean) => Promise<void>;
 }
 
 function firmScopeLabel(user: HostUser | null): string {
@@ -29,7 +31,7 @@ function firmScopeLabel(user: HostUser | null): string {
 }
 
 export function Panel(props: PanelProps) {
-  const { state, user, pathname, previewMode, onClose, onToggleWide, onNewChat, onComposerChange, onSend, onStop, onRetry } = props;
+  const { state, user, pathname, previewMode, onClose, onToggleWide, onNewChat, onComposerChange, onSend, onStop, onRetry, onDownloadArtifact } = props;
   const [historyOpen, setHistoryOpen] = useState(false);
   const [noticeText, setNoticeText] = useState<string | null>(null);
 
@@ -81,6 +83,7 @@ export function Panel(props: PanelProps) {
                 navigator.clipboard?.writeText(text).then(() => showNotice("Copied"));
               }}
               onRetry={onRetry}
+              onDownloadArtifact={onDownloadArtifact}
             />
           )}
 
