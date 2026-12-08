@@ -5,7 +5,7 @@ Stack: **Caddy (HTTPS) -> chatbot service -> Redis**, using your existing Postgr
 ## Prerequisites
 1. A server with Docker and Docker Compose, ports 80 and 443 open, and a DNS name pointing at it (e.g. `chat.example.com`).
 2. PostgreSQL reachable from that server, with the ERP database restored and the roles created (see "Database" below).
-3. The report fonts built once: `bash scripts/build-report-fonts.sh` (fonts are gitignored, so the Docker build needs them in the folder).
+3. The report fonts built once: `bash scripts/build-report-fonts.sh` (fonts are gitignored, so the Docker build needs them in the folder; the build fails early if they are missing). The PDF header is plain text, so no logo file is needed.
 4. A valid `OPENAI_API_KEY` and the backend's `JWT_SECRET`.
 
 ## Database (once per environment)
@@ -16,7 +16,7 @@ Run the setup script on a machine that has `psql`, against the ERP database serv
 
 These files use psql meta-commands, so they will not run in pgAdmin's or Azure Data Studio's query window.
 
-The chat tables are created automatically when the container starts (`prisma migrate deploy`, see `docker/entrypoint.sh`).
+The chat tables are created automatically when the container starts (`prisma migrate deploy`, see `docker/entrypoint.sh`). This includes `20261207000000_report_artifacts_and_result_sets`, which the PDF/Excel report feature needs: if a deployment skips migrations (`SKIP_MIGRATIONS=1`), run `bun run db:migrate:chat` once, otherwise saving a report fails with a database error.
 
 ## Run
 ```bash

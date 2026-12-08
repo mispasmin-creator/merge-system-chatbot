@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { registerTool } from "../registry.js";
-import { ENTITY_KEYS, getEntityConfig, compileFilters } from "../entityAllowlist.js";
+import { ENTITY_KEYS, getEntityConfig, compileFilters, groupableErrorMessage } from "../entityAllowlist.js";
 import { applyFirmScope } from "../../scope/firmScope.js";
 import { asDelegate, countScoped, groupByScoped } from "../../repos/base.repo.js";
 import { FirmNotInScopeError } from "../../scope/resolveScope.js";
@@ -52,7 +52,7 @@ registerTool({
 
     if (args.groupBy) {
       if (!config.groupableColumns.includes(args.groupBy)) {
-        return { error: `"${args.groupBy}" is not a groupable column for ${args.entity}. Use one of: ${config.groupableColumns.join(", ")}.`, rowCount: 0, truncated: false };
+        return { error: groupableErrorMessage(args.entity, args.groupBy, config), rowCount: 0, truncated: false };
       }
       const rows = await groupByScoped(asDelegate(erp[config.delegateKey]), config.model, where, ctx.scope.scopeHash, {
         by: [args.groupBy],

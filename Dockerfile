@@ -5,7 +5,7 @@
 #
 # Build prerequisite (fonts are gitignored, so they must exist in the build context):
 #   bash scripts/build-report-fonts.sh
-# The letterhead logo is optional (reports fall back to a text-only letterhead).
+# No logo is needed: the PDF header is plain text ("Report").
 
 FROM oven/bun:1 AS base
 WORKDIR /app
