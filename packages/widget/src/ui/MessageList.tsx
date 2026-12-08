@@ -1,14 +1,16 @@
 import { useEffect, useRef } from "react";
 import type { ChatMessage } from "../state/store.js";
+import type { ReportArtifactMeta } from "../api/types.js";
 import { Bubble } from "./Bubble.js";
 
 export interface MessageListProps {
   messages: ChatMessage[];
   onCopy: (text: string) => void;
   onRetry: (messageId: string) => void;
+  onDownloadArtifact: (artifact: ReportArtifactMeta, save?: boolean) => Promise<void>;
 }
 
-export function MessageList({ messages, onCopy, onRetry }: MessageListProps) {
+export function MessageList({ messages, onCopy, onRetry, onDownloadArtifact }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const wasAtBottomRef = useRef(true);
 
@@ -32,7 +34,7 @@ export function MessageList({ messages, onCopy, onRetry }: MessageListProps) {
       }}
     >
       {messages.map((m) => (
-        <Bubble key={m.id} message={m} onCopy={onCopy} onRetry={() => onRetry(m.id)} />
+        <Bubble key={m.id} message={m} onCopy={onCopy} onRetry={() => onRetry(m.id)} onDownloadArtifact={onDownloadArtifact} />
       ))}
     </div>
   );

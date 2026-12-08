@@ -456,3 +456,24 @@ export function compileFilters(entity: EntityConfig, filters: Record<string, unk
   }
   return where;
 }
+
+/**
+ * When a tool is asked to group by a column the chosen entity doesn't expose (e.g. `vendorName`
+ * on `purchase_indent`, which has no vendor field), the error should say WHERE that column does
+ * exist instead of leaving the model to guess or silently substitute another grouping. Searches
+ * the same system first, then every entity. Pure lookup over the allowlist — no DB access.
+ */
+export function entitiesGroupableBy(column: string, preferSystem?: string): string[] {
+  const hits = Object.entries(ENTITY_ALLOWLIST).filter(([, c]) => c.groupableColumns.includes(column));
+  const sameSystem = hits.filter(([, c]) => c.system === preferSystem).map(([k]) => k);
+  return sameSystem.length > 0 ? sameSystem : hits.map(([k]) => k);
+}
+
+export function groupableErrorMessage(entity: string, column: string, config: EntityConfig): string {
+  const alternatives = entitiesGroupableBy(column, config.system);
+  const hint =
+    alternatives.length > 0
+      ? ` "${column}" IS available on: ${alternatives.join(", ")} — retry with the right entity, do not substitute a different grouping.`
+      : ` No entity supports grouping by "${column}"; tell the user that exactly and offer the valid options above.`;
+  return `"${column}" is not a groupable column for ${entity}. Use one of: ${config.groupableColumns.join(", ")}.${hint}`;
+}

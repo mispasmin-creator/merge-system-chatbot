@@ -158,7 +158,9 @@ export async function runAgentTurn(
       toolCallRecords.push(result.record);
       const payload = result.ok ? result.data : { error: result.error };
       toolResultsThisTurn.push(payload);
-      ctx.resultSets.set(`rs_${toolCallRecords.length}`, payload);
+      const rsKey = `rs_${toolCallRecords.length}`;
+      ctx.resultSets.set(rsKey, payload);
+      ctx.resultSetSources?.set(rsKey, call.function.name);
 
       messages.push({
         role: "tool",

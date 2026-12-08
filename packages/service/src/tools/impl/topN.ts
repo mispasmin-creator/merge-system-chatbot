@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { registerTool } from "../registry.js";
-import { ENTITY_KEYS, getEntityConfig, compileFilters } from "../entityAllowlist.js";
+import { ENTITY_KEYS, getEntityConfig, compileFilters, groupableErrorMessage } from "../entityAllowlist.js";
 import { applyFirmScope } from "../../scope/firmScope.js";
 import { asDelegate, groupByScoped } from "../../repos/base.repo.js";
 import { FirmNotInScopeError } from "../../scope/resolveScope.js";
@@ -32,7 +32,7 @@ registerTool({
       return { error: "Unknown or inaccessible entity.", rowCount: 0, truncated: false };
     }
     if (!config.groupableColumns.includes(args.dimension)) {
-      return { error: `"${args.dimension}" is not a groupable column for ${args.entity}. Use one of: ${config.groupableColumns.join(", ")}.`, rowCount: 0, truncated: false };
+      return { error: groupableErrorMessage(args.entity, args.dimension, config), rowCount: 0, truncated: false };
     }
     if (!config.summableColumns.includes(args.metric)) {
       return { error: `"${args.metric}" is not a summable column for ${args.entity}. Use one of: ${config.summableColumns.join(", ")}.`, rowCount: 0, truncated: false };

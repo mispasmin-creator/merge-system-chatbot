@@ -78,6 +78,17 @@ const BaseFields = {
 export const TabularListingSpec = z.object({
   template: z.literal("TABULAR_LISTING"),
   ...BaseFields,
+  /**
+   * "Report mode": adds a statistics summary + bar chart + pie chart (PDF) or a
+   * Summary sheet (Excel) computed by the backend from the same rows. Keys are
+   * optional hints; the renderer falls back to the first text / numeric column.
+   */
+  report: z
+    .object({
+      labelKey: z.string().optional(),
+      valueKey: z.string().optional(),
+    })
+    .optional(),
 });
 
 export const BottleneckQueueSpec = z.object({

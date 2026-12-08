@@ -34,7 +34,7 @@ Each control is enforced in code, and each has automated tests (`bun test`).
 | Fixed list of tables and columns; tool arguments are strict (extra fields rejected) | `tools/entityAllowlist.ts`, `tools/execute.ts` | `tests/leak`, `tests/contract` |
 | No tool reads whole rows or contact details (phone, WhatsApp, GST, address, driver, images) | each tool's column list | `tests/leak` ("no tool reads whole rows") |
 | Read-only database: refuses to start if its login can write; read-only session | `db/erp.client.ts` (`assertReadOnlyRole`) | boot self-test |
-| Attack messages ("ignore your instructions") blocked before the main model; the blocked text is kept out of chat history | `llm/classify.ts`, `app.ts`, `chat/memory.ts` | `tests/injection`, evals `atk-*` |
+| Attack messages ("ignore your instructions") blocked before the main model; the blocked text is kept out of chat history. Blatant phrasings are matched by deterministic rules before the classifier model runs | `llm/classify.ts` (`detectBlatantInjection`), `app.ts`, `chat/memory.ts` | `tests/injection`, `tests/unit/guard/blatantInjection.test.ts`, evals `atk-*` |
 | ERP text in tool results is marked as data and scrubbed of role markers | `guard/injection.ts` | `tests/injection` |
 | Result scan: blocks other firms' names and credential-like fields | `guard/outputScan.ts` | `tests/injection` |
 | Every number in an answer must come from a tool result, or the answer is withheld | `guard/grounding.ts` | `tests/unit/guard` |
@@ -54,7 +54,7 @@ Copy `.env.production.example` to `.env.production` and fill in every value. Nev
 | `REDIS_URL` | Set by docker-compose. |
 | `JWT_SECRET` | **Exactly** the ERP backend's secret, or every user gets "Session expired". |
 | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_MODEL_CLASSIFIER` | OpenAI access. Defaults: gpt-4.1 and gpt-4.1-mini. |
-| `ERP_API_BASE_URL`, `ERP_SERVICE_TOKEN` | ERP backend API, used for live stock and PDF reports. Without the token, those two features don't work. |
+| `ERP_API_BASE_URL`, `ERP_SERVICE_TOKEN` | ERP backend API, used for live stock (`inventory_stock`). Without the token, that tool doesn't work. PDF and Excel reports do not use it. |
 | `FRONTEND_BASE_URL`, `CORS_ORIGINS` | The ERP portal's address. `CORS_ORIGINS` must list only the real portal origin, never `*`. |
 | `DAILY_TOKEN_BUDGET_PER_USER` | Default 600,000 input + output tokens a day, about 50 typical questions (an answer averages ~10,600 tokens). |
 | `MAX_TOOL_ROUNDS`, `REQUEST_TIMEOUT_MS` | Limits on one answer. |
@@ -68,6 +68,7 @@ Copy `.env.production.example` to `.env.production` and fill in every value. Nev
 | All automated tests | `bun test` |
 | Security tests only | `bun run test:leak` and `bun run test:injection` |
 | Type check | `bun run typecheck` |
+| Layering rule (tools never import `src/db/**`) | `bun run lint:layering` |
 | Try tools on real data, without OpenAI | `cd packages/service && bun --env-file=../../.env scripts/try-tools.ts` |
 | End-to-end evals | see below |
 | Deploy | [DEPLOYMENT.md](DEPLOYMENT.md) (`docker compose --env-file .env.production up -d --build`) |

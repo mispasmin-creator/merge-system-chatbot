@@ -23,5 +23,8 @@ import "./countWhere.js";
 import "./sumWhere.js";
 import "./topN.js";
 import "./generateReport.js";
+import "./generatePdfReport.js";
+import "./generateExcelReport.js";
+import "./getConversationReports.js";
 import "./listEntities.js";
 import "./businessSummary.js";

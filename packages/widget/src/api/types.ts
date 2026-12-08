@@ -37,12 +37,25 @@ export interface SseErrorEvent {
   message: string;
 }
 
+export interface ReportArtifactMeta {
+  artifactId: string;
+  title: string;
+  filename: string;
+  format: "pdf" | "xlsx";
+  mimeType: string;
+  downloadUrl: string;
+  rowCount: number;
+  sizeBytes: number;
+  expiresAt: string;
+}
+
 export type SseEvent =
   | { event: "meta"; data: SseMetaEvent }
   | { event: "tool_call"; data: SseToolCallEvent }
   | { event: "tool_result"; data: SseToolResultEvent }
   | { event: "token"; data: SseTokenEvent }
   | { event: "reset"; data: Record<string, never> }
+  | { event: "artifact"; data: ReportArtifactMeta }
   | { event: "done"; data: SseDoneEvent }
   | { event: "error"; data: SseErrorEvent };
 
@@ -51,6 +64,7 @@ export interface ChatResponse {
   answer: string;
   language: "en" | "hi" | "hinglish";
   toolCalls: Array<{ name: string; rowCount: number | null; durationMs: number }>;
+  artifacts?: ReportArtifactMeta[];
   groundingOk: boolean;
   usage: { promptTokens: number; completionTokens: number };
 }

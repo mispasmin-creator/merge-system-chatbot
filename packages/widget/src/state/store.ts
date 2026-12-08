@@ -2,7 +2,7 @@
  * Vanilla external store consumed via React's useSyncExternalStore — no
  * Redux, matching CLAUDE.md §"Repository layout"'s `state/store.ts` note.
  */
-import type { SseEvent } from "../api/types.js";
+import type { SseEvent, ReportArtifactMeta } from "../api/types.js";
 
 export type MessageRole = "user" | "assistant";
 
@@ -19,6 +19,7 @@ export interface ChatMessage {
   text: string;
   streaming: boolean;
   toolTrace: ToolTraceEntry[];
+  artifacts: ReportArtifactMeta[];
   error?: string;
 }
 
@@ -85,7 +86,7 @@ export function createStore() {
     const id = genId();
     state = {
       ...state,
-      messages: [...state.messages, { id, role: "user", text, streaming: false, toolTrace: [] }],
+      messages: [...state.messages, { id, role: "user", text, streaming: false, toolTrace: [], artifacts: [] }],
       composerValue: "",
     };
     emit();
@@ -97,7 +98,7 @@ export function createStore() {
     state = {
       ...state,
       isStreaming: true,
-      messages: [...state.messages, { id, role: "assistant", text: "", streaming: true, toolTrace: [] }],
+      messages: [...state.messages, { id, role: "assistant", text: "", streaming: true, toolTrace: [], artifacts: [] }],
     };
     emit();
     return id;
@@ -163,6 +164,18 @@ export function createStore() {
     emit();
   }
 
+  function addArtifact(messageId: string, artifact: ReportArtifactMeta) {
+    state = {
+      ...state,
+      messages: state.messages.map((m) => {
+        if (m.id !== messageId) return m;
+        if (m.artifacts.some((a) => a.artifactId === artifact.artifactId)) return m;
+        return { ...m, artifacts: [...m.artifacts, artifact] };
+      }),
+    };
+    emit();
+  }
+
   function newConversation() {
     state = { ...state, conversationId: null, messages: [] };
     emit();
@@ -187,6 +200,7 @@ export function createStore() {
     addToolCallEnd,
     finishAssistantMessage,
     setMessageError,
+    addArtifact,
     newConversation,
     setAuthError,
   };
@@ -210,6 +224,9 @@ export function applySseEvent(store: Store, messageId: string, wasOpenAtStart: b
       break;
     case "reset":
       store.resetText(messageId);
+      break;
+    case "artifact":
+      store.addArtifact(messageId, event.data);
       break;
     case "done":
       store.finishAssistantMessage(messageId, null, wasOpenAtStart);
