@@ -11,9 +11,9 @@ packages/service/public/embed/assets/
 packages/widget/dist/
 packages/report-kit/dist/
 
-# Fonts are downloaded per packages/report-kit/src/assets/fonts/README.md,
-# not committed as binaries.
-# Noto fonts (Apache 2.0, ~2 MB) ARE committed so Docker/Render builds work without running the font script.
+# The Noto report fonts (packages/report-kit/src/assets/fonts/*.ttf, Apache 2.0, ~2 MB) ARE
+# committed, so Docker/Render builds work from a fresh clone. scripts/build-report-fonts.sh
+# can regenerate them.
 packages/report-kit/src/assets/*.jpeg
 packages/report-kit/src/assets/*.jpg
 packages/report-kit/src/assets/*.png

@@ -1,0 +1,54 @@
+# Optional Render Blueprint: New > Blueprint in the Render dashboard, pick this repo.
+# Creates the chatbot web service (built from the Dockerfile) and a Redis (Key Value) instance.
+# Values marked sync:false are asked for in the dashboard (never stored in git).
+# You still need a Postgres for the ERP data (read-only role) and one for the chat data;
+# their connection strings go into ERP_DATABASE_URL_RO and CHAT_DATABASE_URL.
+services:
+  - type: web
+    name: passary-chatbot
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      # Render sets PORT itself; the service reads it.
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: passary-chatbot-redis
+          property: connectionString
+      - key: ERP_DATABASE_URL_RO
+        sync: false
+      - key: CHAT_DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      # LLM: set the key for your provider; LLM_PROVIDER = openai or anthropic.
+      - key: LLM_PROVIDER
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ERP_API_BASE_URL
+        sync: false
+      - key: ERP_SERVICE_TOKEN
+        sync: false
+      - key: FRONTEND_BASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DAILY_TOKEN_BUDGET_PER_USER
+        value: "600000"
+      - key: MAX_TOOL_ROUNDS
+        value: "8"
+      - key: REQUEST_TIMEOUT_MS
+        value: "25000"
+
+  - type: keyvalue
+    name: passary-chatbot-redis
+    plan: free
+    ipAllowList: [] # internal connections only

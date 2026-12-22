@@ -39,7 +39,7 @@ The AI never writes SQL. It can only call **tools**: fixed, read-only functions 
 1. `bun install`
 2. Copy `.env.example` to `.env` and fill it in. No space after `=`, no quotes.
 3. Create the database logins: `powershell -ExecutionPolicy Bypass -File scripts\setup-local-db.ps1` (needs `psql`). Then `bun run db:generate` and `bun run db:migrate:chat`.
-4. PDF fonts (required, gitignored): `bash scripts/build-report-fonts.sh` (needs `uv`), then `bun run scripts/verify-report-fonts.ts`. PDFs no longer use a logo: their header is just the word "Report".
+4. PDF fonts (required): they are committed in `packages/report-kit/src/assets/fonts/`. If missing, run `bash scripts/build-report-fonts.sh` (needs `uv`), then `bun run scripts/verify-report-fonts.ts`. PDFs no longer use a logo: their header is just the word "Report".
 5. `bun run dev:service` (port 5100) and `bun run dev:widget` (preview page on port 5173).
 
 **No real ERP data?** `powershell -ExecutionPolicy Bypass -File scripts\create-test-db.ps1` creates a throwaway ERP database with fake data (login 1 `testadmin` sees everything, login 2 `testuser` sees Purab only). Get a token with `bun --env-file=.env scripts/make-test-token.ts 1`; add `--browser` for a line to paste into the browser console.
