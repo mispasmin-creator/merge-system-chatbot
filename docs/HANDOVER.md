@@ -4,7 +4,7 @@ This document is for the team that will deploy, run and maintain the chatbot. It
 
 ## What it is
 
-A chat widget inside the ERP portal. Users ask questions in English, Hinglish or Hindi. An AI model (OpenAI) answers by calling **tools**: fixed, read-only functions written in this repo. The model never writes SQL and never connects to the database itself.
+A chat widget inside the ERP portal. Users ask questions in English, Hinglish or Hindi. An AI model (OpenAI or Claude, your choice) answers by calling **tools**: fixed, read-only functions written in this repo. The model never writes SQL and never connects to the database itself.
 
 It covers **Purchase, Order, Production and Inventory**. **Lead** is switched on but has no tables yet. All other ERP modules are switched off (see [MODULES.md](MODULES.md)).
 
@@ -13,7 +13,7 @@ ERP portal (browser)
   └─ widget ── sends the user's ERP login token ──▶ chatbot service (Bun + Hono, port 5100)
                                                       ├─ checks the token (same JWT_SECRET as the ERP backend)
                                                       ├─ works out the user's modules and firms (page_access, firm_name)
-                                                      ├─ OpenAI: classifier (gpt-4.1-mini), then the agent (gpt-4.1)
+                                                      ├─ LLM (OpenAI or Claude): classifier (gpt-4.1-mini / claude-haiku-5-5), then the agent (gpt-4.1 / claude-sonnet-5-5)
                                                       ├─ tools ──▶ ERP database (read-only login, read-only session)
                                                       ├─ chat database (conversations, audit, usage)
                                                       └─ Redis (rate limits, daily budget)
@@ -53,7 +53,9 @@ Copy `.env.production.example` to `.env.production` and fill in every value. Nev
 | `CHAT_DATABASE_URL` | The chatbot's own database (`chatbot_rw` login). Must be separate from the ERP database. |
 | `REDIS_URL` | Set by docker-compose. |
 | `JWT_SECRET` | **Exactly** the ERP backend's secret, or every user gets "Session expired". |
+| `LLM_PROVIDER` | `openai` or `anthropic`. Empty = auto: OpenAI if `OPENAI_API_KEY` is set, else Claude. |
 | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_MODEL_CLASSIFIER` | OpenAI access. Defaults: gpt-4.1 and gpt-4.1-mini. |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_MODEL_CLASSIFIER` | Claude access. Defaults: claude-sonnet-5-5 and claude-haiku-5-5. At least one provider key is required. |
 | `ERP_API_BASE_URL`, `ERP_SERVICE_TOKEN` | ERP backend API, used for live stock (`inventory_stock`). Without the token, that tool doesn't work. PDF and Excel reports do not use it. |
 | `FRONTEND_BASE_URL`, `CORS_ORIGINS` | The ERP portal's address. `CORS_ORIGINS` must list only the real portal origin, never `*`. |
 | `DAILY_TOKEN_BUDGET_PER_USER` | Default 600,000 input + output tokens a day, about 50 typical questions (an answer averages ~10,600 tokens). |
@@ -69,7 +71,7 @@ Copy `.env.production.example` to `.env.production` and fill in every value. Nev
 | Security tests only | `bun run test:leak` and `bun run test:injection` |
 | Type check | `bun run typecheck` |
 | Layering rule (tools never import `src/db/**`) | `bun run lint:layering` |
-| Try tools on real data, without OpenAI | `cd packages/service && bun --env-file=../../.env scripts/try-tools.ts` |
+| Try tools on real data, without an LLM | `cd packages/service && bun --env-file=../../.env scripts/try-tools.ts` |
 | End-to-end evals | see below |
 | Deploy | [DEPLOYMENT.md](DEPLOYMENT.md) (`docker compose --env-file .env.production up -d --build`) |
 
@@ -123,4 +125,4 @@ A `SCOPE_VIOLATION` in `tool_calls` means a tool returned data outside the user'
 - Whether Lead is the empty `lto_*` tables or a new set.
 
 **Approval**
-- The client must approve that questions and ERP figures are sent to OpenAI.
+- The client must approve that questions and ERP figures are sent to the chosen LLM provider (OpenAI or Anthropic).

@@ -14,7 +14,7 @@ import type Redis from "ioredis";
 import { requireAuth, type AuthedVariables } from "./auth/requireAuth.js";
 import { assertReadOnlyRole } from "./db/erp.client.js";
 import "./tools/impl/index.js"; // side-effect import: registers every tool
-import { getOpenAiClient, loadSystemPrompt } from "./llm/openai.js";
+import { getLlmClient, resolveLlmConfig, loadSystemPrompt } from "./llm/openai.js";
 import { runAgentTurn, type AgentStreamSink } from "./llm/agentLoop.js";
 import { classifyMessage } from "./llm/classify.js";
 import { detectLanguage, type Language } from "./lang/detect.js";
@@ -238,8 +238,8 @@ export function buildApp(deps: AppDeps) {
       });
     }
 
-    const classifierModel = deps.env.OPENAI_MODEL_CLASSIFIER;
-    const openai = getOpenAiClient(deps.env.OPENAI_API_KEY);
+    const classifierModel = resolveLlmConfig(deps.env).classifierModel;
+    const openai = getLlmClient(deps.env);
     let classification;
     try {
       classification = await classifyMessage(openai, classifierModel, message);
@@ -342,7 +342,7 @@ export function buildApp(deps: AppDeps) {
         parsed.data.message,
         scope,
         toolCtx,
-        { maxRounds: deps.env.MAX_TOOL_ROUNDS, maxCompletionTokens: 1200, model: deps.env.OPENAI_MODEL }
+        { maxRounds: deps.env.MAX_TOOL_ROUNDS, maxCompletionTokens: 1200, model: resolveLlmConfig(deps.env).model }
       );
     } catch (err) {
       // Failed answer: give the budget reservation back instead of leaving it charged.
@@ -355,7 +355,7 @@ export function buildApp(deps: AppDeps) {
       conversationId: pre.conversation.id,
       answerText: result.answerText,
       language: pre.language,
-      model: deps.env.OPENAI_MODEL,
+      model: resolveLlmConfig(deps.env).model,
       tokensIn: result.usage.promptTokens,
       tokensOut: result.usage.completionTokens,
       latencyMs,
@@ -479,7 +479,7 @@ export function buildApp(deps: AppDeps) {
             parsed.data.message,
             scope,
             toolCtx,
-            { maxRounds: deps.env.MAX_TOOL_ROUNDS, maxCompletionTokens: 1200, model: deps.env.OPENAI_MODEL },
+            { maxRounds: deps.env.MAX_TOOL_ROUNDS, maxCompletionTokens: 1200, model: resolveLlmConfig(deps.env).model },
             abortController.signal,
             sink
           );
@@ -489,7 +489,7 @@ export function buildApp(deps: AppDeps) {
             conversationId: pre!.conversation.id,
             answerText: result.answerText,
             language: pre!.language,
-            model: deps.env.OPENAI_MODEL,
+            model: resolveLlmConfig(deps.env).model,
             tokensIn: result.usage.promptTokens,
             tokensOut: result.usage.completionTokens,
             latencyMs,
