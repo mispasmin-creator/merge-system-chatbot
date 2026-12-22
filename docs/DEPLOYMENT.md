@@ -5,7 +5,7 @@ Stack: **Caddy (HTTPS) -> chatbot service -> Redis**, using your existing Postgr
 ## Prerequisites
 1. A server with Docker and Docker Compose, ports 80 and 443 open, and a DNS name pointing at it (e.g. `chat.example.com`).
 2. PostgreSQL reachable from that server, with the ERP database restored and the roles created (see "Database" below).
-3. The report fonts built once: `bash scripts/build-report-fonts.sh` (fonts are gitignored, so the Docker build needs them in the folder; the build fails early if they are missing). The PDF header is plain text, so no logo file is needed.
+3. The report fonts. They are committed in `packages/report-kit/src/assets/fonts/`, so nothing to do on a normal clone. If they are ever missing, the Docker build fails early; regenerate them with `bash scripts/build-report-fonts.sh`. The PDF header is plain text, so no logo file is needed.
 4. A valid LLM key (`OPENAI_API_KEY` **or** `ANTHROPIC_API_KEY`; set `LLM_PROVIDER` if both are present) and the backend's `JWT_SECRET`.
 
 ## Database (once per environment)
@@ -26,6 +26,15 @@ docker compose logs -f chatbot               # expect: "Boot self-tests passed" 
 curl https://chat.example.com/healthz        # {"ok":true}
 curl https://chat.example.com/readyz         # checks both databases and Redis
 ```
+
+## Deploying on Render
+Render builds from GitHub and has no docker-compose or Caddy (it provides HTTPS itself).
+1. New > Web Service (or New > Blueprint, which reads `render.yaml`), runtime **Docker**, this repo and branch.
+2. Create a **Key Value** (Redis) instance and use its internal URL as `REDIS_URL` (the Blueprint does this for you).
+3. Environment tab: add the variables from `.env.production.example`. Leave out `CHAT_DOMAIN`. Render sets `PORT` itself. `ERP_API_BASE_URL` must be a valid URL (not empty).
+4. Health check path: `/healthz`.
+5. Database URLs must use the real database hostname (not `host.docker.internal`), and the databases must accept connections from Render.
+6. The widget script is then at `https://<service>.onrender.com/embed/v1/widget.js`.
 
 ## What each piece does
 - **Caddy** terminates HTTPS (automatic Let's Encrypt certificates when `CHAT_DOMAIN` is a real DNS name), adds security headers, and proxies to the service with response buffering off so streamed answers arrive token by token.
