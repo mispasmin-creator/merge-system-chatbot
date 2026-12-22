@@ -6,7 +6,7 @@ Stack: **Caddy (HTTPS) -> chatbot service -> Redis**, using your existing Postgr
 1. A server with Docker and Docker Compose, ports 80 and 443 open, and a DNS name pointing at it (e.g. `chat.example.com`).
 2. PostgreSQL reachable from that server, with the ERP database restored and the roles created (see "Database" below).
 3. The report fonts built once: `bash scripts/build-report-fonts.sh` (fonts are gitignored, so the Docker build needs them in the folder; the build fails early if they are missing). The PDF header is plain text, so no logo file is needed.
-4. A valid `OPENAI_API_KEY` and the backend's `JWT_SECRET`.
+4. A valid LLM key (`OPENAI_API_KEY` **or** `ANTHROPIC_API_KEY`; set `LLM_PROVIDER` if both are present) and the backend's `JWT_SECRET`.
 
 ## Database (once per environment)
 Run the setup script on a machine that has `psql`, against the ERP database server:

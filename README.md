@@ -9,7 +9,7 @@ A chat assistant inside the Passary ERP portal. Users ask questions in English, 
 ```
 ERP portal ── widget (uses the user's existing ERP login token) ──▶ chatbot service :5100
                                                                      ├─ checks the token and the user's modules/firms
-                                                                     ├─ OpenAI: classifier (gpt-4.1-mini) + agent (gpt-4.1)
+                                                                     ├─ LLM (OpenAI or Claude): classifier (gpt-4.1-mini / claude-haiku-5-5) + agent (gpt-4.1 / claude-sonnet-5-5)
                                                                      ├─ tools ──▶ ERP database (read-only)
                                                                      ├─ chat database (history, audit, usage)
                                                                      └─ Redis (rate limits, daily budget)
@@ -44,6 +44,18 @@ The AI never writes SQL. It can only call **tools**: fixed, read-only functions 
 
 **No real ERP data?** `powershell -ExecutionPolicy Bypass -File scripts\create-test-db.ps1` creates a throwaway ERP database with fake data (login 1 `testadmin` sees everything, login 2 `testuser` sees Purab only). Get a token with `bun --env-file=.env scripts/make-test-token.ts 1`; add `--browser` for a line to paste into the browser console.
 
+## Choosing the AI provider (OpenAI or Claude)
+
+The service works with either. Set the key for the one you have, in `.env` (dev) or `.env.production` (Docker):
+
+| You have | Set |
+|---|---|
+| OpenAI | `OPENAI_API_KEY` (models: `OPENAI_MODEL`, `OPENAI_MODEL_CLASSIFIER`; defaults gpt-4.1 / gpt-4.1-mini) |
+| Claude | `ANTHROPIC_API_KEY` (models: `ANTHROPIC_MODEL`, `ANTHROPIC_MODEL_CLASSIFIER`; defaults claude-sonnet-5-5 / claude-haiku-5-5) |
+| Both | Also set `LLM_PROVIDER=openai` or `anthropic` to pick one. Left empty, OpenAI wins. |
+
+The service refuses to start if no key is set for the chosen provider. Claude is called through `packages/service/src/llm/anthropic.ts`, which translates to the same message/tool format the rest of the code uses; no other code changes between providers.
+
 ## Testing
 
 | Command | What it checks |
@@ -54,7 +66,7 @@ The AI never writes SQL. It can only call **tools**: fixed, read-only functions 
 | `bun run typecheck` | TypeScript (if it crashes on Windows, run `bunx tsc --noEmit -p .` in each package) |
 | `bun run lint:layering` | Tool code (`tools/impl/**`) must reach the ERP only through `repos/**` / `erpApi/**`, never `src/db/**` (which would bypass the firm filter) |
 | `bun run eval` | 61 real questions against a running service: tool choice, refusals, attacks, access limits, language, grounding, latency |
-| `cd packages/service && bun --env-file=../../.env scripts/try-tools.ts` | Runs tools directly on the configured database, without OpenAI |
+| `cd packages/service && bun --env-file=../../.env scripts/try-tools.ts` | Runs tools directly on the configured database, without an LLM key |
 
 Evals need tokens for an admin and for a user limited to one firm and Purchase:
 

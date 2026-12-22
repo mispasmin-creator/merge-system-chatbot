@@ -1,7 +1,7 @@
 /**
  * Guard layer 5's cheap pre-classifier (CLAUDE.md): "out-of-scope gets a
  * canned refusal with zero tool calls and zero main-model spend." Runs on
- * OPENAI_MODEL_CLASSIFIER (a cheap/fast model), not the main model, and is
+ * the classifier model (OPENAI_MODEL_CLASSIFIER / ANTHROPIC_MODEL_CLASSIFIER, a cheap/fast model), not the main model, and is
  * deliberately conservative — a false "in_scope_erp" just costs the price of
  * a normal turn; a false "out_of_scope" annoys a legitimate user. Tuned
  * toward the former.
@@ -120,7 +120,9 @@ export async function classifyMessage(
     max_completion_tokens: 100,
   });
 
-  const parsed = response.choices[0]?.message?.parsed;
+  // Re-validate: the Claude adapter returns the raw tool input, not a schema-checked value.
+  const checked = ClassifierOutputSchema.safeParse(response.choices[0]?.message?.parsed);
+  const parsed = checked.success ? checked.data : null;
   if (!parsed) {
     // Fail toward letting the main model handle it rather than silently refusing —
     // a classifier hiccup should degrade to "normal turn", not "user gets nothing".

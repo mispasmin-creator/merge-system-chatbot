@@ -17,9 +17,16 @@ const EnvSchema = z.object({
 
   JWT_SECRET: z.string().trim().min(1, "JWT_SECRET must match master-system-backend's byte-for-byte"),
 
-  OPENAI_API_KEY: z.string().trim().min(1),
+  // LLM: set the key for the provider you use (OpenAI and/or Claude). LLM_PROVIDER picks one
+  // explicitly; if unset, OpenAI is used when OPENAI_API_KEY is set, otherwise Claude.
+  LLM_PROVIDER: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["openai", "anthropic"]).optional()),
+  OPENAI_API_KEY: z.preprocess((v) => (v === "" ? undefined : v), z.string().trim().min(1).optional()),
   OPENAI_MODEL: z.string().default("gpt-4.1"),
   OPENAI_MODEL_CLASSIFIER: z.string().default("gpt-4.1-mini"),
+  ANTHROPIC_API_KEY: z.preprocess((v) => (v === "" ? undefined : v), z.string().trim().min(1).optional()),
+  // Defaults (claude-sonnet-5-5 / claude-haiku-5-5) are applied in llm/openai.ts when unset.
+  ANTHROPIC_MODEL: z.preprocess((v) => (v === "" ? undefined : v), z.string().optional()),
+  ANTHROPIC_MODEL_CLASSIFIER: z.preprocess((v) => (v === "" ? undefined : v), z.string().optional()),
 
   ERP_API_BASE_URL: z.string().url(),
   // Optional: only inventory answers need it. Empty/unset => inventory_stock reports "not configured".
@@ -38,6 +45,16 @@ const EnvSchema = z.object({
   DAILY_TOKEN_BUDGET_PER_USER: z.coerce.number().int().positive().default(600_000),
   MAX_TOOL_ROUNDS: z.coerce.number().int().positive().max(20).default(8),
   REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(25_000),
+}).superRefine((env, ctx) => {
+  const provider = env.LLM_PROVIDER ?? (env.OPENAI_API_KEY ? "openai" : "anthropic");
+  const keyName = provider === "anthropic" ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY";
+  if (!env[keyName]) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: [keyName],
+      message: `${keyName} is required (LLM provider: ${provider}). Set OPENAI_API_KEY or ANTHROPIC_API_KEY.`,
+    });
+  }
 });
 
 export type Env = z.infer<typeof EnvSchema>;

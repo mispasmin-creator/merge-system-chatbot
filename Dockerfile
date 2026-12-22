@@ -9,7 +9,7 @@
 
 FROM oven/bun:1 AS base
 WORKDIR /app
-# Prisma's query engine needs OpenSSL; CA certs are needed for HTTPS calls to OpenAI.
+# Prisma's query engine needs OpenSSL; CA certs are needed for HTTPS calls to OpenAI / Anthropic.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends openssl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
