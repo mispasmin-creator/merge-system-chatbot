@@ -28,6 +28,10 @@ BEGIN
 END
 $$;
 
+-- A non-superuser (such as the RDS master user) may only create a database owned by another
+-- role if it is a member of that role. Harmless for a superuser.
+GRANT chatbot_rw TO CURRENT_USER;
+
 -- CREATE DATABASE cannot run inside DO $$ ... $$ or a transaction block; run it
 -- separately and skip if it already exists.
 SELECT 'CREATE DATABASE chatbot OWNER chatbot_rw'

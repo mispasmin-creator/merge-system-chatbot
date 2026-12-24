@@ -22,7 +22,12 @@ export const SYSTEM_REGISTRY: Record<string, SystemEntry>;
 export interface PageFirmsEntry {
   firms: string[];
   readOnly: boolean;
+  read?: boolean;
+  write?: boolean;
 }
+
+/** New namespaced page key -> the older key(s) that still open it. */
+export const NEW_TO_LEGACY_KEY_MAP: Record<string, string[]>;
 
 export interface ParsedPermissions {
   isAdmin: boolean;
@@ -38,6 +43,8 @@ export interface ParsedPermissions {
   isSuperAdmin: boolean;
   canEditRevert: boolean;
   isViewOnly: boolean;
+  /** true when page_access lists specific pages (rather than "all"/"viewonly"/empty). */
+  hasGranularPages: boolean;
   allowedPages: string[];
   pageFirmsMap: Record<string, PageFirmsEntry>;
   hasPageAccess: (pageKeyOrLabel: string, firmName?: string) => boolean;

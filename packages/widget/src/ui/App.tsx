@@ -3,7 +3,7 @@ import { createStore, applySseEvent, type Store } from "../state/store.js";
 import { streamChat, ChatAuthError } from "../api/stream.js";
 import { downloadReportArtifact, ChatApiAuthError } from "../api/client.js";
 import type { ReportArtifactMeta } from "../api/types.js";
-import { getToken, getStoredUser, watchSessionLoss, type HostUser } from "../state/hostBridge.js";
+import { hasSession, getStoredUser, watchSessionLoss, type HostUser } from "../state/hostBridge.js";
 import { getWidePref, setWidePref } from "../state/persist.js";
 import { Fab } from "./Fab.js";
 import { Panel } from "./Panel.js";
@@ -18,8 +18,7 @@ export interface AppProps {
 /**
  * Root component mounted into the shadow root by entry.ts. Owns the SSE
  * lifecycle, session-loss detection, and the open/closed FAB↔Panel toggle.
- * Reads the token fresh from localStorage on every send (never a snapshot —
- * see state/hostBridge.ts's doc comment).
+ * Checks the session fresh on every send (never a snapshot — see state/hostBridge.ts).
  */
 export function App({ apiBase, getPathname, previewMode }: AppProps) {
   const storeRef = useRef<Store | null>(null);
@@ -42,8 +41,7 @@ export function App({ apiBase, getPathname, previewMode }: AppProps) {
       const text = (overrideText ?? state.composerValue).trim();
       if (!text) return;
 
-      const token = getToken();
-      if (!token) {
+      if (!hasSession()) {
         if (!previewMode) store.setAuthError(true);
         return;
       }
@@ -59,7 +57,6 @@ export function App({ apiBase, getPathname, previewMode }: AppProps) {
       try {
         for await (const event of streamChat({
           apiBase,
-          token,
           message: text,
           conversationId: state.conversationId ?? undefined,
           signal: controller.signal,
@@ -102,13 +99,12 @@ export function App({ apiBase, getPathname, previewMode }: AppProps) {
 
   const handleDownloadArtifact = useCallback(
     async (artifact: ReportArtifactMeta, save?: boolean) => {
-      const token = getToken();
-      if (!token) {
+      if (!hasSession()) {
         if (!previewMode) store.setAuthError(true);
         throw new Error("Session expired — sign in again to download this report.");
       }
       try {
-        await downloadReportArtifact(apiBase, token, artifact, save);
+        await downloadReportArtifact(apiBase, artifact, save);
       } catch (err) {
         if (err instanceof ChatApiAuthError) {
           store.setAuthError(true);

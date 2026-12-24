@@ -250,6 +250,16 @@ model EvalResult {
   @@map("eval_results")
 }
 
+// Settings changed from the ERP. "ai_key" holds the encrypted AI key (llm/aiKeySettings.ts).
+model AppSetting {
+  key              String   @id
+  value            String
+  updatedAt        DateTime @updatedAt
+  updatedByLoginId Int?
+
+  @@map("app_settings")
+}
+
 model Denylist {
   loginId    Int      @id
   reason     String?

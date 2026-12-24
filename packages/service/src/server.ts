@@ -18,6 +18,9 @@ const app = buildApp({ env, erp, chat, redis });
 
 const server = Bun.serve({
   port: env.PORT,
+  // Bun closes a connection after 10 quiet seconds by default, which is shorter than the 15 s
+  // heartbeat and would cut off answers that take a while to start.
+  idleTimeout: 60,
   fetch: app.fetch,
 });
 

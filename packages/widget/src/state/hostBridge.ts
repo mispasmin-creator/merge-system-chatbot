@@ -3,11 +3,12 @@
  * token snapshot passed at mount time (CLAUDE.md §A2: "Passing a token
  * snapshot would go stale... and would leak into the network log / referrer").
  * Exact key names and lookup order match master-system-frontend/lib/auth.ts's
- * getToken()/getStoredUser() — that file added a "Remember me" login option
- * (unchecked → session lives in sessionStorage instead of localStorage), so
- * this must check localStorage FIRST, then fall back to sessionStorage, or a
- * user who unchecked "remember me" would see the widget as permanently
- * logged out even while genuinely authenticated.
+ * getStoredUser().
+ *
+ * In the ERP the access token is an HttpOnly cookie that no script can read: requests go through
+ * the ERP's own /api/chatbot proxy and the browser attaches the cookie. The signed-in user's
+ * details (passary_user) are what tell the widget a session exists. A token in storage is only
+ * used by the local test page (dev/harness.ts), which talks to the service directly.
  */
 
 const TOKEN_KEY = "passary_token";
@@ -41,6 +42,20 @@ export function getStoredUser(): HostUser | null {
   }
 }
 
+/** True while someone is signed in to the ERP (or a test token is stored). */
+export function hasSession(): boolean {
+  return Boolean(getToken() || getStoredUser());
+}
+
+/**
+ * Headers for every request to the service. X-Passary-Chat is required when the cookie is the
+ * credential (see the service's auth/requireAuth.ts); Authorization is added only for a test token.
+ */
+export function authHeaders(): Record<string, string> {
+  const token = getToken();
+  return { "X-Passary-Chat": "1", ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+}
+
 export interface NavigatePayload {
   system: string;
   hashPath: string;
@@ -60,14 +75,14 @@ export function watchSessionLoss(onLost: () => void): () => void {
   let stopped = false;
   const check = () => {
     if (stopped) return;
-    if (!getToken()) {
+    if (!hasSession()) {
       stopped = true;
       onLost();
     }
   };
   const interval = setInterval(check, 5000);
   const onStorage = (e: StorageEvent) => {
-    if (e.key === TOKEN_KEY) check();
+    if (e.key === null || e.key === TOKEN_KEY || e.key === USER_KEY) check();
   };
   window.addEventListener("storage", onStorage);
   return () => {

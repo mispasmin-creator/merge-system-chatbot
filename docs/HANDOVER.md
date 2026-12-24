@@ -52,11 +52,11 @@ Copy `.env.production.example` to `.env.production` and fill in every value. Nev
 | `ERP_DATABASE_URL_RO` | ERP database, **`chatbot_ro` login** (never `postgres`). Keep `options=-c%20default_transaction_read_only%3Don`. For AWS RDS add `sslmode=require&sslrootcert=/app/certs/rds-global-bundle.pem` (the CA bundle is in `certs/`). |
 | `CHAT_DATABASE_URL` | The chatbot's own database (`chatbot_rw` login). Must be separate from the ERP database. |
 | `REDIS_URL` | Set by docker-compose. |
-| `JWT_SECRET` | **Exactly** the ERP backend's secret, or every user gets "Session expired". |
+| `JWT_SECRET_BACKEND` | **Exactly** the ERP backend's secret, or every user gets "Session expired". |
 | `LLM_PROVIDER` | `openai` or `anthropic`. Empty = auto: OpenAI if `OPENAI_API_KEY` is set, else Claude. |
 | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_MODEL_CLASSIFIER` | OpenAI access. Defaults: gpt-4.1 and gpt-4.1-mini. |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_MODEL_CLASSIFIER` | Claude access. Defaults: claude-sonnet-5-5 and claude-haiku-5-5. At least one provider key is required. |
-| `ERP_API_BASE_URL`, `ERP_SERVICE_TOKEN` | ERP backend API, used for live stock (`inventory_stock`). Without the token, that tool doesn't work. PDF and Excel reports do not use it. |
+| `API_URL_BACKEND`, `ERP_SERVICE_TOKEN` | ERP backend API, used for live stock (`inventory_stock`). Without the token, that tool doesn't work. PDF and Excel reports do not use it. |
 | `FRONTEND_BASE_URL`, `CORS_ORIGINS` | The ERP portal's address. `CORS_ORIGINS` must list only the real portal origin, never `*`. |
 | `DAILY_TOKEN_BUDGET_PER_USER` | Default 600,000 input + output tokens a day, about 50 typical questions (an answer averages ~10,600 tokens). |
 | `MAX_TOOL_ROUNDS`, `REQUEST_TIMEOUT_MS` | Limits on one answer. |
@@ -83,7 +83,7 @@ EVAL_TOKEN_LIMITED=$(bun --env-file=.env scripts/make-test-token.ts <one-firm, P
 bun run eval
 ```
 
-`make-test-token.ts` signs a token with `JWT_SECRET`, so use it only against development data. The limited-user cases (`"as": "limited"`) assume a user who sees one firm and only Purchase; on the dev database that is login 330. Re-run the evals after any change to a prompt, a tool or the model.
+`make-test-token.ts` signs a token with `JWT_SECRET_BACKEND`, so use it only against development data. The limited-user cases (`"as": "limited"`) assume a user who sees one firm and only Purchase; on the dev database that is login 330. Re-run the evals after any change to a prompt, a tool or the model.
 
 ## Common changes
 

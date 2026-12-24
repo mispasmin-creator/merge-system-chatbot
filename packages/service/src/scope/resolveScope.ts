@@ -39,7 +39,7 @@
  */
 
 import {
-  ALL_FIRMS,
+  NEW_TO_LEGACY_KEY_MAP,
   SYSTEM_REGISTRY,
   parseUserPermissions,
   type ParsedPermissions,
@@ -85,21 +85,32 @@ function hashScope(input: unknown): string {
 }
 
 /**
- * Every system in SYSTEM_REGISTRY that declares `pageKey` among its pages.
- * Page keys collide across systems ("Dashboard" is declared by 4 systems,
- * "Posting" by 2, "KYC" by 2) — a bare page_access token is genuinely ambiguous.
- * We resolve in the PERMISSIVE direction (grant in every system declaring it) to
- * match what the UI itself would show, and log the ambiguity for review rather
- * than silently guessing narrower than the UI.
+ * The page_access token that grants `pageKey`, or null. Same lookup order as the frontend's
+ * findPageEntry(): the page's own key first, then its older names (NEW_TO_LEGACY_KEY_MAP), so a
+ * login saved before the keys were namespaced ("Dashboard" -> "purchase_dashboard") still works.
+ * One older name can open pages in several systems; that matches the UI and is logged as ambiguous.
  */
-function systemsDeclaringPage(pageKey: string): string[] {
-  const systems: string[] = [];
-  for (const [sysKey, sysEntry] of Object.entries(SYSTEM_REGISTRY)) {
-    if (sysEntry.pages.some((p) => p.key === pageKey)) {
-      systems.push(sysKey);
+function grantingToken(pageKey: string, raw: ParsedPermissions): string | null {
+  const candidates = [pageKey, ...(NEW_TO_LEGACY_KEY_MAP[pageKey] ?? [])];
+  return candidates.find((k) => Object.prototype.hasOwnProperty.call(raw.pageFirmsMap, k)) ?? null;
+}
+
+/**
+ * Page tokens that name their own firms. For every other token the vendored parser fills in its
+ * static ALL_FIRMS list, which is only a UI default, so those tokens get the login's own firms.
+ */
+function tokensWithOwnFirms(pageAccess: string | null): ReadonlySet<string> {
+  const own = new Set<string>();
+  const text = pageAccess?.trim() ?? "";
+  if (!text.startsWith("{")) return own;
+  try {
+    for (const [key, val] of Object.entries(JSON.parse(text) as Record<string, unknown>)) {
+      if (Array.isArray(val) || (val && typeof val === "object" && (val as { firms?: unknown }).firms)) own.add(key);
     }
+  } catch {
+    /* malformed JSON: the parser fell back to CSV, where no token names firms */
   }
-  return systems;
+  return own;
 }
 
 /**
@@ -134,7 +145,9 @@ export function resolveScope(login: LoginRow, approvedAliases: AliasSource[] = [
   const pageFirms = new Map<SystemPageKey, Set<CanonicalFirm>>();
   const ambiguousPageGrants: string[] = [];
 
-  if (raw.isAdmin) {
+  // Same rule as the frontend's hasPageAccess(): a plain admin whose page_access lists specific
+  // pages is limited to those pages; only super admins and unrestricted admins get every page.
+  if (raw.isSuperAdmin || (raw.isAdmin && !raw.hasGranularPages)) {
     // Admin: every system, every page — but firms are STILL intersected with firm_name.
     // An admin whose firm_name is "Purab" (not "all") only sees Purab, even though
     // page_access grants every page. This is the correct reading of the two-axis model.
@@ -150,32 +163,40 @@ export function resolveScope(login: LoginRow, approvedAliases: AliasSource[] = [
   } else {
     // isViewOnly does NOT short-circuit to "every page" here — divergence from the
     // frontend, documented above. Pages/firms still come from page_access + firm_name.
-    for (const pageKey of raw.allowedPages) {
-      // Only modules connected to the chatbot (enabledModules.ts) can grant anything.
-      const declaringSystems = systemsDeclaringPage(pageKey).filter(isModuleEnabled);
-      if (declaringSystems.length === 0) continue; // unknown page key — grant nothing
-      if (declaringSystems.length > 1) ambiguousPageGrants.push(pageKey);
+    const ownFirms = tokensWithOwnFirms(login.page_access);
+    const systemsByToken = new Map<string, Set<string>>();
 
-      const entry = raw.pageFirmsMap[pageKey];
-      // Divergence #1 fix: do NOT trust entry.firms defaulting to ALL_FIRMS. Intersect
-      // with what login.firm_name actually says.
-      const grantedFirmsRaw = entry?.firms ?? [...ALL_FIRMS];
-      const grantedFirms = new Set<CanonicalFirm>();
-      for (const f of grantedFirmsRaw) {
-        const resolved = resolveFirmAlias(String(f), aliasIndex);
-        if (resolved) grantedFirms.add(resolved);
-      }
-      const effective = new Set<CanonicalFirm>(
-        [...grantedFirms].filter((f) => firmsFromLogin.has(f))
-      );
-      if (effective.size === 0) continue; // no overlap → no access to this page at all
+    for (const [sysKey, sysEntry] of Object.entries(SYSTEM_REGISTRY)) {
+      if (!isModuleEnabled(sysKey)) continue; // only connected modules can grant anything
+      for (const page of sysEntry.pages) {
+        const token = grantingToken(page.key, raw);
+        if (token === null) continue;
+        const entry = raw.pageFirmsMap[token]!;
+        if (entry.read === false && !entry.write) continue; // listed, but viewing is switched off
 
-      for (const sysKey of declaringSystems) {
+        // Divergence #1: firms are always intersected with login.firm_name. "all" on a page means
+        // "all of this user's firms", never more.
+        let effective: Set<CanonicalFirm>;
+        if (!ownFirms.has(token) || entry.firms.some((f) => String(f).trim().toLowerCase() === "all")) {
+          effective = new Set(firmsFromLogin);
+        } else {
+          effective = new Set<CanonicalFirm>();
+          for (const f of entry.firms) {
+            const resolved = resolveFirmAlias(String(f), aliasIndex);
+            if (resolved && firmsFromLogin.has(resolved)) effective.add(resolved);
+          }
+        }
+        if (effective.size === 0) continue; // no overlap → no access to this page at all
+
         systems.add(sysKey);
-        const key: SystemPageKey = `${sysKey}:${pageKey}`;
+        const key: SystemPageKey = `${sysKey}:${page.key}`;
         pages.add(key);
         pageFirms.set(key, effective);
+        systemsByToken.set(token, (systemsByToken.get(token) ?? new Set()).add(sysKey));
       }
+    }
+    for (const [token, declaring] of systemsByToken) {
+      if (declaring.size > 1) ambiguousPageGrants.push(token);
     }
   }
 

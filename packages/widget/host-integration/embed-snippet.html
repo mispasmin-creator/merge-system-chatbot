@@ -2,6 +2,7 @@
   Framework-free embed, for a host page that is not the Next.js app (or for a quick manual test).
   Replace CHAT_URL with the chatbot's public URL. The user must already be logged in:
   the widget reads the token from localStorage/sessionStorage key "passary_token".
+  The ERP itself does not use this: it goes through /api/chatbot (see ChatbotLoader.tsx).
 -->
 <script
   type="module"
@@ -17,8 +18,8 @@
   // Required if you want deep-link chips to navigate: you decide how your app navigates.
   window.addEventListener("passary-chat:navigate", (e) => {
     const { system, hashPath } = e.detail || {};
-    if (/^[a-z][a-z0-9-]*$/.test(system || "") && /^[A-Za-z0-9/_\-.]*$/.test(hashPath || "")) {
-      window.location.href = "/" + system + "#" + hashPath;
+    if (/^[a-z][a-z0-9-]*$/.test(system || "") && /^(\/[A-Za-z0-9_-]+)*\/?$/.test(hashPath || "")) {
+      window.location.href = "/" + system + hashPath;
     }
   });
 </script>

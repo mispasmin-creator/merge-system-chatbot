@@ -9,7 +9,7 @@
  */
 import { z } from "zod";
 import { registerTool } from "../registry.js";
-import { getEntityConfig } from "../entityAllowlist.js";
+import { compileFilters, getEntityConfig } from "../entityAllowlist.js";
 import { applyFirmScope } from "../../scope/firmScope.js";
 import { asDelegate, aggregateScoped } from "../../repos/base.repo.js";
 import { DateRangeFields, applyDateRange, type Period } from "../dateRange.js";
@@ -128,7 +128,7 @@ async function summarizeEntity(
   const config = getEntityConfig(metric.entity);
   if (!config) return { figure: { metric: metric.label, note: "not connected" } };
 
-  const filterWhere: Record<string, unknown> = {};
+  const filterWhere = compileFilters(config, {});
   const dated = applyDateRange(config, filterWhere, dateArgs);
   if (!dated.ok) return { error: dated.error };
 

@@ -11,8 +11,9 @@
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = new URL("../src/tools/impl/", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+const ROOT = fileURLToPath(new URL("../src/tools/impl/", import.meta.url));
 
 // Matches: import ... from "<anything>/db/<x>"  |  import("<...>/db/...")  |  require("<...>/db/...")
 const FORBIDDEN = /(?:from\s+|import\s*\(\s*|require\s*\(\s*)["'](?:\.\.?\/)+(?:[^"']*\/)?db\/[^"']*["']/g;

@@ -4,17 +4,18 @@
  * fully open) — see CLAUDE.md's streaming section for why this service ships
  * its own explicit origin allow-list instead.
  */
-import { Hono } from "hono";
+import { Hono, type Context, type Next } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
 import type { Env } from "./env.js";
 import type { PrismaClient as ErpClient } from "../generated/erp-client/index.js";
 import type { PrismaClient as ChatClient } from "../generated/chat-client/index.js";
 import type Redis from "ioredis";
-import { requireAuth, type AuthedVariables } from "./auth/requireAuth.js";
+import { requireAuth, CHAT_HEADER, type AuthedVariables } from "./auth/requireAuth.js";
 import { assertReadOnlyRole } from "./db/erp.client.js";
 import "./tools/impl/index.js"; // side-effect import: registers every tool
-import { getLlmClient, resolveLlmConfig, loadSystemPrompt } from "./llm/openai.js";
+import { getLlmClient, loadSystemPrompt } from "./llm/openai.js";
+import { createAiKeySettings, checkKey, isKeyProblem, AI_KEY_PREFIX } from "./llm/aiKeySettings.js";
 import { runAgentTurn, type AgentStreamSink } from "./llm/agentLoop.js";
 import { classifyMessage } from "./llm/classify.js";
 import { detectLanguage, type Language } from "./lang/detect.js";
@@ -76,8 +77,8 @@ export function buildApp(deps: AppDeps) {
     "*",
     cors({
       origin: deps.env.CORS_ORIGINS,
-      credentials: false, // auth is a Bearer header, not a cookie — no Access-Control-Allow-Credentials needed
-      allowHeaders: ["Authorization", "Content-Type", "X-Chat-Session"],
+      credentials: false, // cross-origin callers must use a Bearer token; the cookie only works same-origin via the ERP proxy
+      allowHeaders: ["Authorization", "Content-Type", "X-Chat-Session", CHAT_HEADER],
       exposeHeaders: ["X-Request-Id", "Content-Disposition"],
     })
   );
@@ -141,11 +142,61 @@ export function buildApp(deps: AppDeps) {
   });
 
   const auth = requireAuth({
-    jwtSecret: deps.env.JWT_SECRET,
+    jwtSecret: deps.env.JWT_SECRET_BACKEND,
     erp: deps.erp,
     chat: deps.chat,
     redis: deps.redis,
     loadApprovedAliases: () => loadApprovedFirmAliases(deps.chat),
+  });
+
+  const aiKey = createAiKeySettings({ env: deps.env, chat: deps.chat });
+
+  // The AI key, managed by the super admin from the ERP's Settings > Profile. The role is read
+  // fresh from the database, so a demoted account loses access at once.
+  const superAdminOnly = async (c: Context<{ Variables: AuthedVariables }>, next: Next) => {
+    const row = await deps.erp.login.findUnique({ where: { id: c.get("loginId") }, select: { role: true, isActive: true } });
+    const role = String(row?.role ?? "").trim().toLowerCase().replace(/[\s_-]/g, "");
+    if (!row || row.isActive === false || role !== "superadmin") return c.json({ error: "Only the Super Admin can manage the AI key." }, 403);
+    await next();
+  };
+  const auditAiKey = (loginId: number, kind: string, detail: object) =>
+    deps.chat.auditEvent.create({ data: { loginId, kind, detailJson: JSON.stringify(detail) } });
+
+  app.get("/v1/admin/ai-key", auth, superAdminOnly, async (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.json(await aiKey.status());
+  });
+
+  const AiKeySchema = z.object({
+    provider: z.enum(["openai", "anthropic"]),
+    apiKey: z.string().trim().min(20).max(400).regex(/^[\x21-\x7e]+$/),
+  });
+
+  app.put("/v1/admin/ai-key", auth, superAdminOnly, async (c) => {
+    const parsed = AiKeySchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "This does not look like an AI key. Copy the full key and try again." }, 400);
+    const key = parsed.data;
+    const looksAnthropic = key.apiKey.startsWith(AI_KEY_PREFIX.anthropic);
+    if (looksAnthropic !== (key.provider === "anthropic")) {
+      return c.json({ error: `This key is not a ${key.provider === "anthropic" ? "Claude" : "OpenAI"} key. Check the selected provider.` }, 400);
+    }
+    const limit = await checkUserRateLimit(deps.redis, c.get("loginId"));
+    if (!limit.allowed) return c.json({ error: "Too many attempts. Wait a minute and try again." }, 429);
+
+    const check = await checkKey(aiKey.configFor(key));
+    if (check === "rejected") return c.json({ error: "The provider rejected this key. Check that it is complete and still active." }, 400);
+    if (check === "no_model_access") return c.json({ error: "This key is not allowed to use the assistant's models. Check its permissions." }, 400);
+    if (check === "unreachable") return c.json({ error: "Could not check the key with the provider, so it was not saved. Try again." }, 502);
+
+    await aiKey.save(key, c.get("loginId"));
+    await auditAiKey(c.get("loginId"), "ai_key_saved", { provider: key.provider, last4: key.apiKey.slice(-4) });
+    return c.json(await aiKey.status());
+  });
+
+  app.delete("/v1/admin/ai-key", auth, superAdminOnly, async (c) => {
+    await aiKey.remove();
+    await auditAiKey(c.get("loginId"), "ai_key_removed", {});
+    return c.json(await aiKey.status());
   });
 
   // Phase 0 exit criterion (CLAUDE.md): "/v1/me/scope returns provably correct
@@ -202,6 +253,9 @@ export function buildApp(deps: AppDeps) {
     const userLimit = await checkUserRateLimit(deps.redis, scope.loginId);
     if (!userLimit.allowed) return { refusal: "rate_limited" as const };
 
+    const llm = await aiKey.config();
+    if (!llm) return { refusal: "ai_unavailable" as const, language: detectLanguage(message, "en") };
+
     let reservation;
     try {
       reservation = await reserveBudget(deps.redis, scope.loginId, deps.env.DAILY_TOKEN_BUDGET_PER_USER);
@@ -238,13 +292,17 @@ export function buildApp(deps: AppDeps) {
       });
     }
 
-    const classifierModel = resolveLlmConfig(deps.env).classifierModel;
-    const openai = getLlmClient(deps.env);
+    const classifierModel = llm.classifierModel;
+    const openai = getLlmClient(llm);
     let classification;
     try {
       classification = await classifyMessage(openai, classifierModel, message);
     } catch (err) {
       await releaseReservation(deps.redis, reservation);
+      if (isKeyProblem(err)) {
+        console.error("The AI provider refused the key:", err instanceof Error ? err.message : err);
+        return { refusal: "ai_unavailable" as const, conversation, language };
+      }
       throw err;
     }
 
@@ -286,6 +344,7 @@ export function buildApp(deps: AppDeps) {
       history,
       reservation,
       openai,
+      llm,
       languageInstruction: languageInstruction(language, pinnedLanguage),
     };
   }
@@ -324,7 +383,7 @@ export function buildApp(deps: AppDeps) {
       erp: deps.erp,
       chat: deps.chat,
       redis: deps.redis,
-      erpApiConfig: { baseUrl: deps.env.ERP_API_BASE_URL, serviceToken: deps.env.ERP_SERVICE_TOKEN },
+      erpApiConfig: { baseUrl: deps.env.API_URL_BACKEND, serviceToken: deps.env.ERP_SERVICE_TOKEN },
       resultSets: new Map(),
       resultSetSources: new Map(),
       conversationId: pre.conversation.id,
@@ -342,7 +401,7 @@ export function buildApp(deps: AppDeps) {
         parsed.data.message,
         scope,
         toolCtx,
-        { maxRounds: deps.env.MAX_TOOL_ROUNDS, maxCompletionTokens: 1200, model: resolveLlmConfig(deps.env).model }
+        { maxRounds: deps.env.MAX_TOOL_ROUNDS, maxCompletionTokens: 1200, model: pre.llm!.model }
       );
     } catch (err) {
       // Failed answer: give the budget reservation back instead of leaving it charged.
@@ -355,7 +414,7 @@ export function buildApp(deps: AppDeps) {
       conversationId: pre.conversation.id,
       answerText: result.answerText,
       language: pre.language,
-      model: resolveLlmConfig(deps.env).model,
+      model: pre.llm!.model,
       tokensIn: result.usage.promptTokens,
       tokensOut: result.usage.completionTokens,
       latencyMs,
@@ -453,7 +512,7 @@ export function buildApp(deps: AppDeps) {
             erp: deps.erp,
             chat: deps.chat,
             redis: deps.redis,
-            erpApiConfig: { baseUrl: deps.env.ERP_API_BASE_URL, serviceToken: deps.env.ERP_SERVICE_TOKEN },
+            erpApiConfig: { baseUrl: deps.env.API_URL_BACKEND, serviceToken: deps.env.ERP_SERVICE_TOKEN },
             resultSets: new Map(),
             resultSetSources: new Map(),
             conversationId: pre!.conversation.id,
@@ -479,7 +538,7 @@ export function buildApp(deps: AppDeps) {
             parsed.data.message,
             scope,
             toolCtx,
-            { maxRounds: deps.env.MAX_TOOL_ROUNDS, maxCompletionTokens: 1200, model: resolveLlmConfig(deps.env).model },
+            { maxRounds: deps.env.MAX_TOOL_ROUNDS, maxCompletionTokens: 1200, model: pre!.llm!.model },
             abortController.signal,
             sink
           );
@@ -489,7 +548,7 @@ export function buildApp(deps: AppDeps) {
             conversationId: pre!.conversation.id,
             answerText: result.answerText,
             language: pre!.language,
-            model: resolveLlmConfig(deps.env).model,
+            model: pre!.llm!.model,
             tokensIn: result.usage.promptTokens,
             tokensOut: result.usage.completionTokens,
             latencyMs,

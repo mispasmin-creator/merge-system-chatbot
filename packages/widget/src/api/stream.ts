@@ -3,11 +3,11 @@
  * Authorization header (CLAUDE.md §A6.1), so the widget's only option is
  * fetch() + ReadableStream + manual SSE frame parsing — this is that parser.
  */
+import { authHeaders } from "../state/hostBridge.js";
 import type { SseEvent } from "./types.js";
 
 export interface StreamChatOptions {
   apiBase: string;
-  token: string;
   message: string;
   conversationId?: string;
   signal?: AbortSignal;
@@ -30,7 +30,7 @@ export async function* streamChat(opts: StreamChatOptions): AsyncGenerator<SseEv
   const res = await fetch(`${opts.apiBase}/chat/stream`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${opts.token}`,
+      ...authHeaders(),
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ message: opts.message, conversationId: opts.conversationId }),

@@ -6,7 +6,7 @@ import { executeTool, type ToolContext } from "../../src/tools/execute.js";
 import { buildToolset } from "../../src/tools/buildToolset.js";
 import { resolveScope, type Scope } from "../../src/scope/resolveScope.js";
 
-const JWT_SECRET = "test-jwt-secret-for-reports";
+const JWT_SECRET_BACKEND = "test-jwt-secret-for-reports";
 
 interface StoredArtifact {
   id: string;
@@ -142,11 +142,11 @@ function makeTestApp(chat: ReturnType<typeof createFakeChatDb>) {
       ERP_DATABASE_URL_RO: "postgresql://unused",
       CHAT_DATABASE_URL: "postgresql://unused",
       REDIS_URL: "redis://localhost:6379",
-      JWT_SECRET,
+      JWT_SECRET_BACKEND,
       OPENAI_API_KEY: "unused",
       OPENAI_MODEL: "gpt-4.1",
       OPENAI_MODEL_CLASSIFIER: "gpt-4.1-mini",
-      ERP_API_BASE_URL: "http://localhost:5000/api",
+      API_URL_BACKEND: "http://localhost:5000/api",
       FRONTEND_BASE_URL: "http://localhost:3000",
       CORS_ORIGINS: ["http://localhost:3000"],
       SEARCH_PROVIDER: "none",
@@ -236,7 +236,7 @@ describe("dynamic PDF & Excel report generation + secure download routes", () =>
     expect(data.artifacts[0]!.downloadUrl).toBe(`/v1/reports/${data.artifacts[0]!.artifactId}/excel`);
     expect(ctx.generatedArtifacts).toHaveLength(1);
 
-    const token = jwt.sign({ id: 1 }, JWT_SECRET, { expiresIn: "1h" });
+    const token = jwt.sign({ id: 1 }, JWT_SECRET_BACKEND, { expiresIn: "1h" });
     const httpRes = await app.request(data.artifacts[0]!.downloadUrl, {
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -275,7 +275,7 @@ describe("dynamic PDF & Excel report generation + secure download routes", () =>
     expect(pdfArt.downloadUrl).toBe(`/v1/reports/${pdfArt.artifactId}/pdf`);
     expect(xlsxArt.downloadUrl).toBe(`/v1/reports/${xlsxArt.artifactId}/excel`);
 
-    const token = jwt.sign({ id: 1 }, JWT_SECRET, { expiresIn: "1h" });
+    const token = jwt.sign({ id: 1 }, JWT_SECRET_BACKEND, { expiresIn: "1h" });
     const pdfRes = await app.request(pdfArt.downloadUrl, {
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -347,14 +347,14 @@ describe("dynamic PDF & Excel report generation + secure download routes", () =>
     expect(unauth.status).toBe(401);
 
     // 2. Different user (loginId 2 / Rkl) -> 404 (no existence leak)
-    const tokenUser2 = jwt.sign({ id: 2 }, JWT_SECRET, { expiresIn: "1h" });
+    const tokenUser2 = jwt.sign({ id: 2 }, JWT_SECRET_BACKEND, { expiresIn: "1h" });
     const otherUser = await app.request(`/v1/reports/${pdfId}/pdf`, {
       headers: { Authorization: `Bearer ${tokenUser2}` },
     });
     expect(otherUser.status).toBe(404);
 
     // 3. Wrong format route for a PDF -> 404
-    const tokenUser1 = jwt.sign({ id: 1 }, JWT_SECRET, { expiresIn: "1h" });
+    const tokenUser1 = jwt.sign({ id: 1 }, JWT_SECRET_BACKEND, { expiresIn: "1h" });
     const wrongFormat = await app.request(`/v1/reports/${pdfId}/excel`, {
       headers: { Authorization: `Bearer ${tokenUser1}` },
     });

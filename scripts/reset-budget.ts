@@ -5,7 +5,10 @@
  *   bun --env-file=.env scripts/reset-budget.ts <login id> --show   # show only
  * The durable usage record (chat DB table usage_counters) is not changed.
  */
-import Redis from "../packages/service/node_modules/ioredis/built/index.js";
+import { createRequire } from "node:module";
+
+// Resolved from the service package, wherever bun installed it.
+const { Redis } = createRequire(new URL("../packages/service/package.json", import.meta.url))("ioredis");
 
 const id = Number(process.argv[2]);
 const showOnly = process.argv.includes("--show");

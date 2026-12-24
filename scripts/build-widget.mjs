@@ -24,7 +24,13 @@ const SERVICE_EMBED_DIR = path.join(REPO_ROOT, "packages", "service", "public", 
 const ASSETS_DIR = path.join(SERVICE_EMBED_DIR, "assets");
 
 console.log("Building widget...");
-execSync("bunx vite build", { cwd: WIDGET_DIR, stdio: "inherit" });
+// NODE_ENV is forced: Bun loads this repo's .env (NODE_ENV=development), and a development JSX
+// build does not run against the production React in the bundle ("jsxDEV is not a function").
+execSync("bunx vite build", {
+  cwd: WIDGET_DIR,
+  stdio: "inherit",
+  env: { ...process.env, NODE_ENV: "production" },
+});
 
 if (existsSync(ASSETS_DIR)) rmSync(ASSETS_DIR, { recursive: true });
 mkdirSync(ASSETS_DIR, { recursive: true });
@@ -60,7 +66,10 @@ if (!window.__PASSARY_CHAT_LOADING__) {
   };
   const base = new URL(".", import.meta.url).href.replace(/\\/v1\\/$/, "/assets/");
   import(base + ${JSON.stringify(entryFile)})
-    .then((mod) => mod.mountWidget(config))
+    .then((mod) => {
+      // The host removes this tag on logout; don't mount if that happened while loading.
+      if (document.getElementById("passary-chat-bootstrap") === thisScript) mod.mountWidget(config);
+    })
     .catch((e) => {
       console.error("[passary-chat] failed to load widget bundle:", e);
     });

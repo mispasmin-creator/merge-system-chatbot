@@ -1,5 +1,5 @@
 /**
- * Prints a login token for an existing ERP `login` row, signed with JWT_SECRET from .env.
+ * Prints a login token for an existing ERP `login` row, signed with JWT_SECRET_BACKEND from .env.
  * For LOCAL TESTING ONLY (curl, `bun run eval`, the widget test page). It is the same shape the
  * ERP backend issues: { id } valid for 30 days. Never run this against a production secret.
  *
@@ -8,14 +8,17 @@
  *   bun --env-file=.env scripts/make-test-token.ts 1 --browser   # one line to paste into the
  *                                                                # Chrome console on localhost:5173
  */
-import jwt from "../packages/service/node_modules/jsonwebtoken/index.js";
+import { createRequire } from "node:module";
 
-const secret = process.env.JWT_SECRET;
+// Resolved from the service package, wherever bun installed it.
+const jwt = createRequire(new URL("../packages/service/package.json", import.meta.url))("jsonwebtoken");
+
+const secret = process.env.JWT_SECRET_BACKEND;
 const id = Number(process.argv[2]);
 const browser = process.argv.includes("--browser");
 
 if (!secret) {
-  console.error("JWT_SECRET is not set (run from the repo root with --env-file=.env).");
+  console.error("JWT_SECRET_BACKEND is not set (run from the repo root with --env-file=.env).");
   process.exit(2);
 }
 if (!Number.isInteger(id) || id <= 0) {

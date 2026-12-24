@@ -1,3 +1,4 @@
+import { authHeaders } from "../state/hostBridge.js";
 import type { ChatResponse, ReportArtifactMeta } from "./types.js";
 
 export class ChatApiError extends Error {
@@ -26,7 +27,6 @@ export function resolveArtifactUrl(apiBase: string, downloadUrl: string): string
 
 export async function downloadReportArtifact(
   apiBase: string,
-  token: string,
   artifact: ReportArtifactMeta,
   /** Force a file save even for PDFs (which otherwise open in a new tab). */
   save = false
@@ -34,7 +34,7 @@ export async function downloadReportArtifact(
   const url = resolveArtifactUrl(apiBase, artifact.downloadUrl);
   const res = await fetch(url, {
     method: "GET",
-    headers: { Authorization: `Bearer ${token}` },
+    headers: authHeaders(),
   });
 
   if (res.status === 401) throw new ChatApiAuthError();
@@ -77,10 +77,10 @@ function triggerBrowserDownload(objectUrl: string, filename: string): void {
   link.remove();
 }
 
-export async function sendChatMessage(apiBase: string, token: string, message: string, conversationId?: string): Promise<ChatResponse> {
+export async function sendChatMessage(apiBase: string, message: string, conversationId?: string): Promise<ChatResponse> {
   const res = await fetch(`${apiBase}/chat`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify({ message, conversationId }),
   });
 
@@ -105,10 +105,10 @@ export interface ConversationSummary {
   lastMessageAt: string;
 }
 
-export async function fetchConversations(_apiBase: string, _token: string): Promise<ConversationSummary[]> {
+export async function fetchConversations(_apiBase: string): Promise<ConversationSummary[]> {
   return [];
 }
 
-export async function submitFeedback(_apiBase: string, _token: string, _messageId: string, _thumbsUp: boolean, _reason?: string): Promise<void> {
+export async function submitFeedback(_apiBase: string, _messageId: string, _thumbsUp: boolean, _reason?: string): Promise<void> {
   // no-op until the service exposes a feedback endpoint
 }

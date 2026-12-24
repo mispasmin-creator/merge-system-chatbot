@@ -6,6 +6,7 @@
     "packages/*"
   ],
   "scripts": {
+    "local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-local.ps1",
     "dev:service": "bun --filter service dev",
     "dev:widget": "bun --filter widget dev",
     "build:widget": "bun --filter widget build",

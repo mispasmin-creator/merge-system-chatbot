@@ -1,9 +1,9 @@
 // ═══════════════════════════════════════════════════════════════════════
 // VENDORED / GENERATED — DO NOT HAND-EDIT.
 //
-// Source:   master-system-frontend/app/<system>/page.tsx (all 11 systems)
-// Git SHA:  57df6de8523f5b91a2f844c8a47b527e1a913d83
-// Vendored: 2026-08-22T07:58:01.123Z
+// Source:   master-system-frontend/app/<system>/[[...slug]]/page.tsx (all 11 systems)
+// Git SHA:  d222fb256d68f20c6b1650c8ca5ed254fdff83de
+// Vendored: 2026-12-23T08:29:55.998Z
 //
 // Mechanically extracted, not hand-transcribed — see
 // scripts/vendor-deeplink-paths.mjs. This is the allow-list build_deeplink
@@ -17,6 +17,7 @@
 
 export const DEEPLINK_PATHS: Record<string, readonly string[]> = {
   "purchase": [
+    "/dashboard",
     "/indent",
     "/stock-approval",
     "/three-party",
@@ -24,11 +25,12 @@ export const DEEPLINK_PATHS: Record<string, readonly string[]> = {
     "/management-approval",
     "/make-po",
     "/po-history",
-    "/advance-payement",
     "/arrange-logistics",
     "/logistics-approval",
     "/po-entry",
+    "/advance-payement",
     "/lift",
+    "/crm",
     "/receipt",
     "/management-unload",
     "/lab",
@@ -36,7 +38,7 @@ export const DEEPLINK_PATHS: Record<string, readonly string[]> = {
     "/bilty",
     "/mismatch",
     "/purchase-return",
-    "/purchaser-coordinate",
+    "/purchase-return-approval",
     "/accounts-audit",
     "/debit-note",
     "/fullkitting",
@@ -64,17 +66,18 @@ export const DEEPLINK_PATHS: Record<string, readonly string[]> = {
     "/load-material",
     "/wetman-entry",
     "/invoice",
-    "/fullkitting",
+    "/sale-form-3",
     "/tc",
     "/bilty-update",
-    "/crm",
-    "/make-pi",
-    "/received-pi-payment",
-    "/retention",
+    "/material-receipt",
+    "/fullkitting",
     "/material-return",
     "/mgmt-approval",
     "/debit-note",
     "/return-of-material",
+    "/retention",
+    "/make-pi",
+    "/received-pi-payment",
     "/manage-users",
   ],
   "production": [
@@ -107,7 +110,6 @@ export const DEEPLINK_PATHS: Record<string, readonly string[]> = {
     "/store-issue",
     "/Issue-data",
     "/inventory",
-    "/master",
     "/create-indent",
     "/approve-indent",
     "/vendor-rate-update",
@@ -119,6 +121,8 @@ export const DEEPLINK_PATHS: Record<string, readonly string[]> = {
     "/get-lift",
     "/store-in",
     "/hod-store-check",
+    "/Full-Kiting",
+    "/Payment-Status",
     "/Make-Payment",
     "/Quality-Check-In-Received-Item",
     "/Send-Debit-Note",
@@ -128,10 +132,10 @@ export const DEEPLINK_PATHS: Record<string, readonly string[]> = {
   "checklist": [
     "/dashboard",
     "/assign-task",
-    "/pc-dashboard",
+    "/unique-task",
+    "/companies",
     "/delegation",
     "/verification",
-    "/companies",
     "/license",
     "/training-video",
     "/checklist-master",
@@ -143,7 +147,7 @@ export const DEEPLINK_PATHS: Record<string, readonly string[]> = {
     "/trading-material",
     "/stock-adjustment",
     "/history",
-    "/settings",
+    "/ledger",
   ],
   "services": [
     "/",
@@ -152,7 +156,6 @@ export const DEEPLINK_PATHS: Record<string, readonly string[]> = {
     "/bills",
     "/tally",
     "/utility",
-    "/reports",
   ],
   "payment": [
     "/",
@@ -166,9 +169,11 @@ export const DEEPLINK_PATHS: Record<string, readonly string[]> = {
     "/",
     "/indent",
     "/sent-to-vendor",
+    "/management-approval",
     "/check-machine",
-    "/store-in",
     "/make-payment",
+    "/store-in",
+    "/accounts",
   ],
   "rm-sales": [
     "/",
@@ -187,6 +192,7 @@ export const DEEPLINK_PATHS: Record<string, readonly string[]> = {
     "/posting",
     "/makepayment",
     "/freight",
+    "/routerates",
   ],
 };
 

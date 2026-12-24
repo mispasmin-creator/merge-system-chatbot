@@ -40,6 +40,8 @@ export interface EntityConfig {
   groupableColumns: string[];
   /** Default projection for list_entities. */
   defaultSelect: string[];
+  /** Always applied, e.g. hiding rows the ERP has soft-deleted. The model cannot override it. */
+  baseWhere?: Record<string, unknown>;
   dateColumn?: string; // used by dateRange.ts to filter count_where/sum_where/top_n/list_entities by period
 }
 
@@ -225,6 +227,7 @@ export const ENTITY_ALLOWLIST: Record<string, EntityConfig> = {
     summableColumns: ["qty"],
     groupableColumns: ["itemName", "status", "materialType"],
     defaultSelect: ["id", "firmName", "itemName", "materialType", "qty", "status", "entryDate"],
+    baseWhere: { deletedAt: null },
     dateColumn: "entryDate",
   },
   inventory_raw_material_history: {
@@ -418,7 +421,8 @@ export function entityCatalogue(systems: ReadonlySet<string>): string {
  * enforcement, not a a courtesy.
  */
 export function compileFilters(entity: EntityConfig, filters: Record<string, unknown>): Record<string, unknown> {
-  const where: Record<string, unknown> = {};
+  // Under AND, so a filter on the same column can never replace the base condition.
+  const where: Record<string, unknown> = entity.baseWhere ? { AND: [entity.baseWhere] } : {};
   for (const [key, value] of Object.entries(filters)) {
     const col = entity.filterableColumns[key];
     if (!col || value == null) continue;

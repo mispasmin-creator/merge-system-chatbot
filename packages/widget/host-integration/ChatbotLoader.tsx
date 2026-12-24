@@ -1,30 +1,21 @@
 "use client";
 /**
- * Reference host integration for the ERP frontend (Next.js App Router).
- * Copy this file into master-system-frontend (e.g. components/ChatbotLoader.tsx) and render
- * <ChatbotLoader /> once in app/layout.tsx, inside <body>.
+ * Loads the chat assistant on signed-in ERP pages. Rendered once in app/layout.tsx.
+ * Master copy: merge-system-chatbot/packages/widget/host-integration/ChatbotLoader.tsx.
  *
- * It does exactly four things, matching the contract the widget expects:
- *   1. Injects the bootstrap script (id "passary-chat-bootstrap") only while a session token exists.
- *   2. Tells the widget when the route changes, so suggested prompts follow the current screen.
- *   3. Performs navigation when the widget asks for a deep link ("passary-chat:navigate").
- *   4. Removes the widget again when the user logs out.
+ * Everything goes through this app's own /api/chatbot/* address (rewritten to CHATBOT_URL in
+ * next.config.ts), so the browser sends the HttpOnly login cookie itself and proxy.ts renews an
+ * expired access token, exactly as for the rest of the API. No token is handled here.
  *
- * The widget reads the login token itself from storage (keys "passary_token" / "passary_user"),
- * so no token is ever passed through here.
- *
- * Required env var in the frontend:  NEXT_PUBLIC_CHATBOT_URL=https://chat.example.com
- * (the public URL of the chatbot service, without a trailing slash or /v1)
+ * The assistant is off unless CHATBOT_URL is set when the frontend is built/started.
  */
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
-const TOKEN_KEY = "passary_token";
+const ENABLED = process.env.NEXT_PUBLIC_CHATBOT_ENABLED === "1";
+const CHATBOT_BASE = "/api/chatbot";
+const USER_KEY = "passary_user";
 const SCRIPT_ID = "passary-chat-bootstrap";
-const CHATBOT_URL = (process.env.NEXT_PUBLIC_CHATBOT_URL ?? "").replace(/\/+$/, "");
-
-// Pages where the widget must not appear (no session yet).
-const HIDDEN_ON = [/^\/login/, /^\/forgot-password/];
 
 type ChatWindow = Window & {
   __PASSARY_CHAT__?: { destroy: () => void };
@@ -33,7 +24,7 @@ type ChatWindow = Window & {
 
 function hasSession(): boolean {
   try {
-    return Boolean(localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY));
+    return Boolean(localStorage.getItem(USER_KEY));
   } catch {
     return false;
   }
@@ -41,24 +32,19 @@ function hasSession(): boolean {
 
 function removeWidget(): void {
   const w = window as ChatWindow;
-  w.__PASSARY_CHAT__?.destroy();
   document.getElementById(SCRIPT_ID)?.remove();
+  w.__PASSARY_CHAT__?.destroy();
   w.__PASSARY_CHAT_LOADING__ = false; // lets the bootstrap run again after the next login
 }
 
 function injectWidget(pathname: string): void {
-  const w = window as ChatWindow;
-  if (!CHATBOT_URL) {
-    console.error("[ChatbotLoader] NEXT_PUBLIC_CHATBOT_URL is not set; the chat widget is disabled.");
-    return;
-  }
-  if (document.getElementById(SCRIPT_ID) || w.__PASSARY_CHAT__) return;
-
+  if (document.getElementById(SCRIPT_ID)) return;
   const script = document.createElement("script");
   script.id = SCRIPT_ID;
   script.type = "module";
-  script.src = `${CHATBOT_URL}/embed/v1/widget.js`;
-  script.dataset.apiBase = `${CHATBOT_URL}/v1`; // the widget appends /chat/stream etc.
+  // A module URL runs only once per page load, so each sign-in needs its own URL.
+  script.src = `${CHATBOT_BASE}/embed/v1/widget.js?t=${Date.now()}`;
+  script.dataset.apiBase = `${CHATBOT_BASE}/v1`;
   script.dataset.pathname = pathname;
   document.body.appendChild(script);
 }
@@ -67,28 +53,23 @@ export default function ChatbotLoader() {
   const pathname = usePathname();
   const router = useRouter();
 
-  // Mount/unmount the widget as the session and route change (covers login -> app and logout).
+  // "/" is the login page. Mount after sign-in, remove on sign-out.
   useEffect(() => {
-    const hidden = HIDDEN_ON.some((re) => re.test(pathname));
-    if (!hidden && hasSession()) injectWidget(pathname);
+    if (!ENABLED) return;
+    if (pathname !== "/" && hasSession()) injectWidget(pathname);
     else removeWidget();
-  }, [pathname]);
-
-  // Keep the widget's idea of "where the user is" current (drives route-aware suggested prompts).
-  useEffect(() => {
+    // Suggested prompts follow the page the user is on.
     window.dispatchEvent(new CustomEvent("passary-chat:pathname-changed", { detail: { pathname } }));
   }, [pathname]);
 
-  // The widget asks the host to navigate; the host decides how. Values are re-validated here
-  // even though the widget and service both check them against an allow-list.
+  // The widget may ask to open a page. Values are checked again here before navigating.
   useEffect(() => {
     const onNavigate = (e: Event) => {
-      const detail = (e as CustomEvent<{ system?: string; hashPath?: string }>).detail;
-      const system = detail?.system ?? "";
-      const hashPath = detail?.hashPath ?? "";
+      const { system = "", hashPath = "" } =
+        (e as CustomEvent<{ system?: string; hashPath?: string }>).detail ?? {};
       if (!/^[a-z][a-z0-9-]*$/.test(system)) return;
-      if (!/^[A-Za-z0-9/_\-.]*$/.test(hashPath)) return;
-      router.push(`/${system}#${hashPath}`);
+      if (!/^(\/[A-Za-z0-9_-]+)*\/?$/.test(hashPath)) return;
+      router.push(`/${system}${hashPath}`);
     };
     window.addEventListener("passary-chat:navigate", onNavigate);
     return () => window.removeEventListener("passary-chat:navigate", onNavigate);

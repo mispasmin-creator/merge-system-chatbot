@@ -24,7 +24,7 @@ services:
         sync: false
       - key: CHAT_DATABASE_URL
         sync: false
-      - key: JWT_SECRET
+      - key: JWT_SECRET_BACKEND
         sync: false
       # LLM: set the key for your provider; LLM_PROVIDER = openai or anthropic.
       - key: LLM_PROVIDER
@@ -33,7 +33,7 @@ services:
         sync: false
       - key: OPENAI_API_KEY
         sync: false
-      - key: ERP_API_BASE_URL
+      - key: API_URL_BACKEND
         sync: false
       - key: ERP_SERVICE_TOKEN
         sync: false

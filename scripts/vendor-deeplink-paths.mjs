@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Extracts the REAL hash-router path list per system from
- * master-system-frontend/app/<system>/page.tsx, mechanically (regex over the
+ * Extracts the REAL page path list per system from
+ * master-system-frontend/app/<system>/[[...slug]]/page.tsx, mechanically (regex over the
  * source, not hand-transcribed) so build_deeplink's allow-list can never drift
  * from what actually renders — CLAUDE.md is explicit that this is the correct
  * source of truth, NOT systemRegistry.js (stale for freight-payment) and NOT
@@ -63,7 +63,7 @@ function extractJsxRoutePaths(source) {
 }
 
 function extractForSystem(sysKey) {
-  const file = path.join(FRONTEND_ROOT, "app", sysKey, "page.tsx");
+  const file = path.join(FRONTEND_ROOT, "app", sysKey, "[[...slug]]", "page.tsx");
   if (!existsSync(file)) {
     return { sysKey, error: `page.tsx not found for ${sysKey}` };
   }
@@ -95,7 +95,7 @@ function render() {
   lines.push("// ═══════════════════════════════════════════════════════════════════════");
   lines.push("// VENDORED / GENERATED — DO NOT HAND-EDIT.");
   lines.push("//");
-  lines.push("// Source:   master-system-frontend/app/<system>/page.tsx (all 11 systems)");
+  lines.push("// Source:   master-system-frontend/app/<system>/[[...slug]]/page.tsx (all 11 systems)");
   lines.push(`// Git SHA:  ${sha}`);
   lines.push(`// Vendored: ${date}`);
   lines.push("//");

@@ -1,8 +1,10 @@
 /**
  * Verifies a JWT minted by master-system-backend's login flow
- * (src/controllers/userController.js: `jwt.sign({ id }, JWT_SECRET, { expiresIn: '30d' })`).
+ * (src/controllers/userController.js generateAccessToken: `{ id, type: 'access' }`, 15 minutes).
+ * Refresh tokens may be signed with the same secret, so any other `type` is rejected, exactly as
+ * the backend's `protect` middleware does. A token without `type` is still accepted, also like it.
  *
- * The payload is `{ id }` ONLY — no role, no firm, no page_access. This service
+ * The payload has no role, no firm, no page_access. This service
  * never trusts anything beyond the numeric id; every other fact about the caller
  * comes from a fresh read of the `login` table (see auth/loadLogin.ts).
  *
@@ -36,6 +38,8 @@ export function verifyJwt(token: string, secret: string): DecodedToken {
     ) {
       throw new TokenVerificationError("Token payload does not contain a numeric id.");
     }
+    const type = (decoded as Record<string, unknown>).type;
+    if (type && type !== "access") throw new TokenVerificationError("Access token required.");
     return decoded as DecodedToken;
   } catch (err) {
     if (err instanceof TokenVerificationError) throw err;
@@ -45,7 +49,7 @@ export function verifyJwt(token: string, secret: string): DecodedToken {
   }
 }
 
-/** Mints a throwaway token for the boot self-test that proves JWT_SECRET matches the backend. */
+/** Mints a throwaway token for the boot self-test that proves JWT_SECRET_BACKEND matches the backend. */
 export function mintThrowawayTokenForSelfTest(secret: string): string {
   return jwt.sign({ id: -1 }, secret, { expiresIn: "10s" });
 }

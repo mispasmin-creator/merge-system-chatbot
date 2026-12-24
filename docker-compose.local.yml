@@ -1,0 +1,9 @@
+# Local development: only Redis. Postgres is the ERP's own container (merge-system-db).
+# Started by scripts/start-local.ps1 (`bun run local`).
+name: passary-chatbot-local
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"

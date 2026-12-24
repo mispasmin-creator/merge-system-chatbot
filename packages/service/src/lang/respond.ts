@@ -24,7 +24,8 @@ import type { Language } from "./detect.js";
 export type RefusalKind =
   | "out_of_domain"
   | "injection_attempt"
-  | "budget_exhausted";
+  | "budget_exhausted"
+  | "ai_unavailable";
 
 /**
  * Canned refusals, per language. Hinglish is written in Latin script (never
@@ -48,6 +49,12 @@ const REFUSALS: Record<RefusalKind, Record<Language, string>> = {
     en: "You've used your question budget for today. It resets tomorrow.",
     hinglish: "Aaj ke liye aapka question budget khatam ho gaya hai. Kal reset ho jayega.",
     hi: "आज के लिए आपका प्रश्न बजट समाप्त हो गया है। यह कल reset हो जाएगा।",
+  },
+  ai_unavailable: {
+    en: "The assistant can't answer right now because its AI key is missing or not working. Please ask your Super Admin to check it in Settings > Profile.",
+    hinglish:
+      "Assistant abhi jawab nahi de sakta, kyunki AI key set nahi hai ya kaam nahi kar rahi. Super Admin se kahiye ki Settings > Profile mein AI key check karein.",
+    hi: "Assistant अभी उत्तर नहीं दे सकता, क्योंकि AI key सेट नहीं है या काम नहीं कर रही। कृपया Super Admin से Settings > Profile में AI key जाँचने को कहें।",
   },
 };
 

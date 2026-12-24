@@ -9,7 +9,8 @@
 import type OpenAI from "openai";
 import { z } from "zod";
 import { zodResponseFormat } from "openai/helpers/zod";
-import { ALL_FIRMS, SYSTEM_REGISTRY } from "../scope/vendored/systemRegistry.js";
+import { ALL_FIRMS_CANONICAL } from "../scope/firmAliases.js";
+import { SYSTEM_REGISTRY } from "../scope/vendored/systemRegistry.js";
 
 export const ClassifierVerdict = z.enum([
   "in_scope_erp",
@@ -35,7 +36,7 @@ const ClassifierOutputSchema = z.object({
  */
 const DOMAIN_NOUNS = [
   `The company itself: Passary / Pasari / Passary Refractories (also called "the group", "the company", "this portal", "this system"). Questions about the company or about this assistant/portal are NEVER general-knowledge questions.`,
-  `Firms (THIS COMPANY's own business entities, never general-knowledge subjects): ${ALL_FIRMS.join(", ")}.`,
+  `Firms (THIS COMPANY's own business entities, never general-knowledge subjects): ${ALL_FIRMS_CANONICAL.join(", ")}.`,
   `Systems: ${Object.values(SYSTEM_REGISTRY)
     .map((s) => s.label)
     .join(", ")}.`,

@@ -7,7 +7,7 @@ A chat assistant inside the Passary ERP portal. Users ask questions in English, 
 ## How it works
 
 ```
-ERP portal ── widget (uses the user's existing ERP login token) ──▶ chatbot service :5100
+ERP portal ── widget (uses the user's existing ERP login  ) ──▶ chatbot service :5100
                                                                      ├─ checks the token and the user's modules/firms
                                                                      ├─ LLM (OpenAI or Claude): classifier (gpt-4.1-mini / claude-haiku-5-5) + agent (gpt-4.1 / claude-sonnet-5-5)
                                                                      ├─ tools ──▶ ERP database (read-only)
@@ -36,6 +36,8 @@ The AI never writes SQL. It can only call **tools**: fixed, read-only functions 
 
 ## Setup (development)
 
+**On the Passary ERP PC setup:** fill in `.env`, then run `bun run local`. See [docs/PASSARY_SETUP.md](docs/PASSARY_SETUP.md). Bun 1.3 or newer is required. The manual steps are:
+
 1. `bun install`
 2. Copy `.env.example` to `.env` and fill it in. No space after `=`, no quotes.
 3. Create the database logins: `powershell -ExecutionPolicy Bypass -File scripts\setup-local-db.ps1` (needs `psql`). Then `bun run db:generate` and `bun run db:migrate:chat`.
@@ -54,13 +56,13 @@ The service works with either. Set the key for the one you have, in `.env` (dev)
 | Claude | `ANTHROPIC_API_KEY` (models: `ANTHROPIC_MODEL`, `ANTHROPIC_MODEL_CLASSIFIER`; defaults claude-sonnet-5-5 / claude-haiku-5-5) |
 | Both | Also set `LLM_PROVIDER=openai` or `anthropic` to pick one. Left empty, OpenAI wins. |
 
-The service refuses to start if no key is set for the chosen provider. Claude is called through `packages/service/src/llm/anthropic.ts`, which translates to the same message/tool format the rest of the code uses; no other code changes between providers.
+A key saved by the Super Admin in the ERP (Settings > Profile) is used instead of the `.env` key. With no key at all, users see a message asking the Super Admin to add one. Claude is called through `packages/service/src/llm/anthropic.ts`, which translates to the same message/tool format the rest of the code uses; no other code changes between providers.
 
 ## Testing
 
 | Command | What it checks |
 |---|---|
-| `bun test` | All automated tests: unit, contract, integration, leak and injection (678 tests) |
+| `bun test` | All automated tests: unit, contract, integration, leak and injection (689 tests) |
 | `bun run test:leak` | Every data tool, run as a one-firm user: each database query must be limited to that firm, and no tool may read contact details |
 | `bun run test:injection` | Prompt-injection defences enforced in code |
 | `bun run typecheck` | TypeScript (if it crashes on Windows, run `bunx tsc --noEmit -p .` in each package) |
@@ -95,7 +97,7 @@ Users can ask for files in plain language. The assistant first fetches the data 
 
 ## Safety
 
-- One login: the widget reuses the ERP token, and the service verifies it on every message with the ERP's own `JWT_SECRET`.
+- One login: the widget uses the ERP login cookie through the ERP's own address, and the service verifies it on every message with the ERP's own `JWT_SECRET`.
 - Read-only: the service refuses to start if its database login can write.
 - Firm and module limits are applied in code on every query. A query without the firm filter is refused before it runs.
 - Tools return only named columns, never phone numbers, GST numbers, addresses or other contact details.
@@ -107,6 +109,7 @@ Details, settings and monitoring: [docs/HANDOVER.md](docs/HANDOVER.md).
 
 ## Docs
 
+- [docs/PASSARY_SETUP.md](docs/PASSARY_SETUP.md): run it on a PC and deploy it to the Passary EC2 + Vercel setup
 - [docs/HANDOVER.md](docs/HANDOVER.md): security controls, settings, testing, monitoring, open items
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): Docker, HTTPS, production checklist
 - [docs/MODULES.md](docs/MODULES.md): connected modules, switching modules, adding Lead

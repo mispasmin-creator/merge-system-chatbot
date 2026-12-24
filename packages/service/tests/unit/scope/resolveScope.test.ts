@@ -152,17 +152,42 @@ describe("resolveScope — firm_name encodings", () => {
 });
 
 describe("resolveScope — ambiguous page keys", () => {
-  test('a bare page key declared by multiple systems (e.g. "Dashboard") grants in every declaring system, logged', () => {
+  test('an old bare page key ("Dashboard") opens the renamed page (purchase_dashboard)', () => {
     const pageAccess = JSON.stringify({ Dashboard: { firms: ["Pmmpl"], readOnly: false } });
     const scope = resolveScope(login({ page_access: pageAccess, firm_name: "Pmmpl" }));
-    const dashboardGrants = [...scope.pages].filter((p) => p.endsWith(":Dashboard"));
-    // Whatever systems declare "Dashboard" in the real registry, the grant must appear
-    // in ALL of them (permissive direction — matches what the UI would show), and the
-    // ambiguity must be recorded for audit.
-    expect(dashboardGrants.length).toBeGreaterThan(0);
-    if (dashboardGrants.length > 1) {
-      expect(scope.ambiguousPageGrants).toContain("Dashboard");
-    }
+    const dashboardGrants = [...scope.pages].filter((p) => p === "purchase:purchase_dashboard");
+    expect(dashboardGrants.length).toBe(1);
+  });
+});
+
+describe("resolveScope — current ERP page_access format", () => {
+  const access = (pages: Record<string, unknown>) => JSON.stringify(pages);
+
+  test('firms: ["all"] on a page means all of the login\'s own firms, never more', () => {
+    const page_access = access({ Indent: { firms: ["all"], readOnly: false } });
+    const one = resolveScope(login({ page_access, firm_name: '["RKL"]' }));
+    expect([...one.pageFirms.get("purchase:Indent")!]).toEqual(["Rkl"]);
+    const all = resolveScope(login({ page_access, firm_name: "all" }));
+    expect(all.pageFirms.get("purchase:Indent")!.size).toBe(9);
+  });
+
+  test("upper-case firm names from Common Master are recognised", () => {
+    const scope = resolveScope(login({ page_access: access({ order_dashboard: { firms: ["PMMPL"] } }), firm_name: '["PMMPL"]' }));
+    expect([...scope.pageFirms.get("order:order_dashboard")!]).toEqual(["Pmmpl"]);
+  });
+
+  test("a page with viewing switched off (read: false) grants nothing", () => {
+    const scope = resolveScope(login({ page_access: access({ Indent: { firms: ["all"], read: false, write: false } }), firm_name: "all" }));
+    expect(scope.pages.size).toBe(0);
+    expect(scope.systems.size).toBe(0);
+  });
+
+  test("role admin with specific pages is limited to those pages; super_admin is not", () => {
+    const page_access = access({ Indent: { firms: ["all"] } });
+    const admin = resolveScope(login({ role: "admin", page_access, firm_name: "all" }));
+    expect([...admin.pages]).toEqual(["purchase:Indent"]);
+    const superAdmin = resolveScope(login({ role: "super_admin", page_access, firm_name: "all" }));
+    expect(superAdmin.systems.has("order")).toBe(true);
   });
 });
 

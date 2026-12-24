@@ -1,5 +1,5 @@
 /**
- * modelRegistry — one entry per Prisma model in prisma/erp.prisma (148 total).
+ * modelRegistry — one entry per Prisma model in prisma/erp.prisma.
  *
  * THE DEFAULT FOR AN UNLISTED MODEL IS REFUSE. Adding a model here is a reviewed
  * diff; forgetting one degrades to a refusal, never a leak. There must never be
@@ -106,11 +106,9 @@ export const MODEL_REGISTRY: Record<string, ModelPolicy> = {
   PurchaseAuditHistory: DIRECT_MAP("firmName"),
   PurchaseDebitNote: DIRECT_MAP("firmName"),
   PurchaseFullkitting: RELATION(["lift", "indent"], "firmName"),
-  PurchaseManageUsers: { strategy: "unscopable", policy: "refuse", note: "Legacy per-module user table; unused by auth. Never surface user/credential rows to tools regardless." },
 
   // ── Order ── legacy sheet-header style
   OrderMaster: DIRECT_MAP("firmName"),
-  OrderUser: { strategy: "unscopable", policy: "refuse", note: "User table — never surface credential-adjacent rows." },
   OrderReceipt: DIRECT_MAP("firmName", "frontier_marker"),
   OrderCheckPo: RELATION(["receipt"], "firmName"),
   OrderReceivedAccounts: RELATION(["receipt"], "firmName"),
@@ -126,6 +124,7 @@ export const MODEL_REGISTRY: Record<string, ModelPolicy> = {
   OrderInvoice: RELATION(["dispatch", "receipt"], "firmName"),
   OrderFullkitting: RELATION(["dispatch", "receipt"], "firmName"),
   OrderTc: RELATION(["dispatch", "receipt"], "firmName"),
+  OrderSaleForm3: RELATION(["dispatch", "receipt"], "firmName"),
   OrderDelivery: RELATION(["dispatch", "receipt"], "firmName"),
   OrderBilty: RELATION(["delivery", "dispatch", "receipt"], "firmName"),
   OrderMaterialReceipt: { strategy: "unscopable", policy: "refuse", note: "No FK to OrderReceipt/Dispatch — only free-text orderNo/partyName. Genuinely unscopable." },
@@ -192,6 +191,7 @@ export const MODEL_REGISTRY: Record<string, ModelPolicy> = {
   StoreCheck: RELATION(["lift"], "firmNameMatch"),
   StoreLiftHodApproval: RELATION(["lift"], "firmNameMatch"),
   StoreRejectGrn: RELATION(["lift"], "firmNameMatch"),
+  StoreFullkitting: RELATION(["lift"], "firmNameMatch"),
   StoreDebitNote: RELATION(["lift"], "firmNameMatch"),
   StoreBillNotReceived: RELATION(["lift"], "firmNameMatch"),
   StorePayment: DIRECT_MAP("firmNameMatch"),
@@ -235,6 +235,12 @@ export const MODEL_REGISTRY: Record<string, ModelPolicy> = {
   InventoryStockAdjustment: DIRECT_MAP("firmName"),
   InventoryRawMaterialHistory: DIRECT_MAP("firmName"),
   InventoryFinishedGoodsHistory: DIRECT_MAP("firmName"),
+  // Ledger tables behind the live stock figures. No tool reads them; inventory_stock uses the ERP API.
+  InventoryOpening: DIRECT_MAP("firmName"),
+  InventoryStock: DIRECT_MAP("firmName"),
+  InventoryLedger: { ...DIRECT_MAP("firmName"), bigIntPk: true },
+  InventoryLedgerError: { ...REFUSE, bigIntPk: true },
+  InventoryResyncQueue: { ...REFUSE, bigIntPk: true },
 
   // ── Checklist ── the ENTIRE workflow is firm-blind except Master/License
   ChecklistMaster: DIRECT_MAP("firm"),
@@ -271,6 +277,73 @@ export const MODEL_REGISTRY: Record<string, ModelPolicy> = {
 
   // ── Cross-cutting ── not owned by any one system
   TatMaster: { strategy: "unscopable", policy: "global_if_full_scope", note: "Global TAT (lead time) config per system/stage — not firm-specific in the schema, same shape as PurchaseToleranceLimit." },
+
+  // ── Modules the chatbot does not read ── refused until a tool needs them and scoping is reviewed.
+  // Counters and per-record planning rows.
+  FreightPaymentCounter: REFUSE,
+  PettyCashCounter: REFUSE,
+  PurchaseStagePlan: REFUSE,
+  TatCalendar: REFUSE,
+  TatStagePlan: REFUSE,
+  Holiday: REFUSE,
+  CommonMaster: REFUSE,
+  // HR: salaries, attendance and personal data.
+  HrUser: REFUSE,
+  HrPunchMiss: REFUSE,
+  HrLeave: REFUSE,
+  HrHolidayWorking: REFUSE,
+  HrAttendance: REFUSE,
+  HrOutsiderAttendance: REFUSE,
+  HrSalaryRecord: REFUSE,
+  HrSalaryIncrement: REFUSE,
+  HrActualSalaryIncrement: REFUSE,
+  HrJoining: REFUSE,
+  HrPresentEmployee: REFUSE,
+  HrHiringTracker: REFUSE,
+  HrLoanApplication: REFUSE,
+  HrDirectAdvance: REFUSE,
+  HrOfferLetter: REFUSE,
+  HrPaidLeave: REFUSE,
+  HrPost: REFUSE,
+  HrMaster: REFUSE,
+  HrTemplate: REFUSE,
+  // MIS: employee performance.
+  MisEmployeeProfile: REFUSE,
+  MisWeeklyCommitment: REFUSE,
+  MisKpiDesignationBrief: REFUSE,
+  MisKpiSystem: REFUSE,
+  MisKpiSetting: REFUSE,
+  MisKpiSelection: REFUSE,
+  MisPageAssignment: REFUSE,
+  // Lead to Order: no firm column.
+  LtoFms: REFUSE,
+  LtoCallTracker: REFUSE,
+  LtoMaster: REFUSE,
+  LtoCrrEnquiry: REFUSE,
+  LtoNbdEnquiry: REFUSE,
+  LtoNbdCallTracker: REFUSE,
+  LtoNbdOffer: REFUSE,
+  LtoNbdOrderCancel: REFUSE,
+  LtoMarketingVisit: REFUSE,
+  LtoComplaint: REFUSE,
+  LtoOrderNotReceived: REFUSE,
+  LtoSheetMeta: REFUSE,
+  // Petty cash, courier and support tickets.
+  PettyCashEntry: REFUSE,
+  PettyCashHodApproval: REFUSE,
+  PettyCashTallyVerify: REFUSE,
+  PettyCashMaster: REFUSE,
+  CourierRequest: REFUSE,
+  CourierEvent: REFUSE,
+  Ticket: REFUSE,
+  // Tally: company books, scoped by Tally company rather than ERP firm.
+  TallyConnection: REFUSE,
+  TallyCompany: REFUSE,
+  TallyTask: REFUSE,
+  TallyBatch: REFUSE,
+  TallyMaster: REFUSE,
+  TallyVoucher: REFUSE,
+  TallyVoucherEntry: REFUSE,
 };
 
 /**

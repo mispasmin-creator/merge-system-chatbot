@@ -17,11 +17,12 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BACKEND_SCHEMA="$HERE/../master-system-backend/prisma/schema.prisma"
+# The backend keeps its schema as one file per module (prisma/schema/*.prisma).
+BACKEND_SCHEMA="$HERE/../master-system-backend/prisma/schema"
 DST="$HERE/prisma/erp.prisma"
 MODE="${1:-write}"
 
-if [[ ! -f "$BACKEND_SCHEMA" ]]; then
+if ! compgen -G "$BACKEND_SCHEMA/*.prisma" >/dev/null; then
   echo "ERROR: $BACKEND_SCHEMA not found." >&2
   echo "This script expects master-system-backend checked out as a sibling of master-system-chatbot." >&2
   exit 2
@@ -40,7 +41,7 @@ render() {
     echo "// ═══════════════════════════════════════════════════════════════════════"
     echo "// VENDORED COPY — DO NOT HAND-EDIT THE MODEL DEFINITIONS BELOW."
     echo "//"
-    echo "// Source:    master-system-backend/prisma/schema.prisma"
+    echo "// Source:    master-system-backend/prisma/schema/*.prisma"
     echo "// Git SHA:   $SHA"
     echo "// Vendored:  $DATE"
     echo "//"
@@ -77,7 +78,7 @@ render() {
         next
       }
       { print }
-    ' "$BACKEND_SCHEMA"
+    ' "$BACKEND_SCHEMA"/*.prisma | tr -d '\r'
   } > "$out"
 }
 
@@ -88,7 +89,7 @@ if [[ "$MODE" == "--check" ]]; then
   if diff -u \
       <(grep -v -E '^// (Vendored|Git SHA):' "$DST") \
       <(grep -v -E '^// (Vendored|Git SHA):' "$TMP"); then
-    echo "OK: prisma/erp.prisma matches master-system-backend/prisma/schema.prisma (models only)."
+    echo "OK: prisma/erp.prisma matches master-system-backend/prisma/schema/*.prisma (models only)."
     rm -f "$TMP"
     exit 0
   else

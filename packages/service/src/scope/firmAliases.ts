@@ -70,6 +70,7 @@ const SEED_ALIASES: Record<CanonicalFirm, FirmMatcher[]> = {
   ],
   Refrasynth: [
     { value: "Refrasynth", mode: "equals_insensitive" },
+    { value: "REFRASYNTH ORDER", mode: "equals_insensitive" },
     { value: "Refrasynth Store", mode: "equals_insensitive" },
     { value: "REFRASYNTH MINERALS INDIA PRIVATE LIMITED", mode: "equals_insensitive" },
   ],

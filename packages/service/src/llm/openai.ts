@@ -58,11 +58,14 @@ export function resolveLlmConfig(env: LlmEnv): LlmConfig {
 }
 
 let client: OpenAI | null = null;
+let clientFor = "";
 
 /** OpenAI-shaped client for the configured provider (Claude is adapted to the same shape). */
-export function getLlmClient(env: LlmEnv): OpenAI {
-  if (client) return client;
-  const cfg = resolveLlmConfig(env);
+export function getLlmClient(cfg: Pick<LlmConfig, "provider" | "apiKey">): OpenAI {
+  // Rebuilt when the key changes: a super admin can replace it while the service runs.
+  const wanted = `${cfg.provider}:${cfg.apiKey}`;
+  if (client && clientFor === wanted) return client;
+  clientFor = wanted;
   client =
     cfg.provider === "anthropic"
       ? (createAnthropicClient(cfg.apiKey) as unknown as OpenAI)
@@ -72,7 +75,7 @@ export function getLlmClient(env: LlmEnv): OpenAI {
 
 /** Back-compat: direct OpenAI client by key. */
 export function getOpenAiClient(apiKey: string): OpenAI {
-  return getLlmClient({ LLM_PROVIDER: "openai", OPENAI_API_KEY: apiKey });
+  return getLlmClient({ provider: "openai", apiKey });
 }
 
 export const SYSTEM_PROMPT_PATH = new URL("./prompts/system.md", import.meta.url);

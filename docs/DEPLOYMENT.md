@@ -1,5 +1,7 @@
 # Deployment
 
+> For the Passary server (EC2 + nginx + Vercel) follow [PASSARY_SETUP.md](PASSARY_SETUP.md). This page covers a separate server with its own domain.
+
 Stack: **Caddy (HTTPS) -> chatbot service -> Redis**, using your existing PostgreSQL server for both the ERP database (read-only) and the chat database.
 
 ## Prerequisites
@@ -31,7 +33,7 @@ curl https://chat.example.com/readyz         # checks both databases and Redis
 Render builds from GitHub and has no docker-compose or Caddy (it provides HTTPS itself).
 1. New > Web Service (or New > Blueprint, which reads `render.yaml`), runtime **Docker**, this repo and branch.
 2. Create a **Key Value** (Redis) instance and use its internal URL as `REDIS_URL` (the Blueprint does this for you).
-3. Environment tab: add the variables from `.env.production.example`. Leave out `CHAT_DOMAIN`. Render sets `PORT` itself. `ERP_API_BASE_URL` must be a valid URL (not empty).
+3. Environment tab: add the variables from `.env.production.example`. Leave out `CHAT_DOMAIN`. Render sets `PORT` itself. `API_URL_BACKEND` must be a valid URL (not empty).
 4. Health check path: `/healthz`.
 5. Database URLs must use the real database hostname (not `host.docker.internal`), and the databases must accept connections from Render.
 6. The widget script is then at `https://<service>.onrender.com/embed/v1/widget.js`.
@@ -51,10 +53,10 @@ Render builds from GitHub and has no docker-compose or Caddy (it provides HTTPS 
 
 ## Before going live
 - `CORS_ORIGINS` lists only the ERP frontend's real origin (`https://...`), never `*`.
-- `JWT_SECRET` is the production secret, held only in `.env.production`.
+- `JWT_SECRET_BACKEND` is the production secret, held only in `.env.production`.
 - `ERP_DATABASE_URL_RO` uses the `chatbot_ro` login, never `postgres`, and keeps `options=-c%20default_transaction_read_only%3Don`.
-- For AWS RDS, add `sslmode=require&sslrootcert=/app/certs/rds-global-bundle.pem` to the ERP URL. The CA bundle is in `certs/` and is copied into the image.
-- In `.env.production`, write values with no space after `=` and no quotes. Docker keeps a leading space as part of the value, which makes `JWT_SECRET` fail to match (every user then gets "Session expired"). The service trims the secrets and database URLs itself, but other values are taken as written.
+- For AWS RDS, add `sslmode=require&sslrootcert=/app/certs/rds-global-bundle.pem` to both database URLs. The CA bundle is in `certs/` and is copied into the image.
+- In `.env.production`, write values with no space after `=` and no quotes. Docker keeps a leading space as part of the value, which makes `JWT_SECRET_BACKEND` fail to match (every user then gets "Session expired"). The service trims the secrets and database URLs itself, but other values are taken as written.
 - Run `bun run eval` against the deployed URL and check the pass rate and latency (see [HANDOVER.md](HANDOVER.md)).
 
 The image was built and run on 2026-12-05 (Docker 29.10, image about 1.2 GB): it applied the chat migrations, passed the read-only self-test, verified a login token and answered a question end to end.

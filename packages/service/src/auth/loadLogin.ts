@@ -16,7 +16,7 @@ import type Redis from "ioredis";
 
 export class LoginNotFoundError extends Error {
   constructor(id: number) {
-    super(`No login row found for id ${id}. Treated as revoked (see Denylist in CLAUDE.md §9).`);
+    super(`No active login row found for id ${id}. Treated as revoked (see Denylist in CLAUDE.md §9).`);
     this.name = "LoginNotFoundError";
   }
 }
@@ -43,12 +43,14 @@ export async function loadLogin(
       page_access: true,
       firm_name: true,
       name: true,
+      isActive: true,
       // password intentionally NOT selected — this service never needs it and
       // must never let it flow into a tool result or an audit log.
     },
   });
 
-  if (!row) throw new LoginNotFoundError(id);
+  // Deactivated accounts lose access here too, as in the backend's `protect` middleware.
+  if (!row || row.isActive === false) throw new LoginNotFoundError(id);
 
   const result: LoginRow = {
     id: row.id,

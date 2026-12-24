@@ -1,0 +1,39 @@
+# Chatbot on the same EC2 server as the ERP backend, behind the nginx that already serves
+# https://master.passaryrefractories.com (see docs/PASSARY_SETUP.md). Nothing is public except
+# through nginx: the service listens on 127.0.0.1 only and Redis has no published port.
+#
+#   docker compose -f docker-compose.ec2.yml up -d --build
+name: passary-chatbot
+services:
+  chatbot:
+    build: .
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      NODE_ENV: production
+      PORT: "5100"
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5100:5100"
+    mem_limit: 700m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "64mb", "--maxmemory-policy", "volatile-lru"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  redis-data:
