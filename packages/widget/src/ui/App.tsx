@@ -7,6 +7,8 @@ import { hasSession, getStoredUser, watchSessionLoss, type HostUser } from "../s
 import { getWidePref, setWidePref } from "../state/persist.js";
 import { Fab } from "./Fab.js";
 import { Panel } from "./Panel.js";
+import { useDraggableFab } from "./useDraggableFab.js";
+import { panelStyle } from "../state/fabPosition.js";
 
 export interface AppProps {
   apiBase: string;
@@ -28,6 +30,8 @@ export function App({ apiBase, getPathname, previewMode }: AppProps) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const abortRef = useRef<AbortController | null>(null);
   const userRef = useRef<HostUser | null>(getStoredUser());
+  const drag = useDraggableFab();
+  const panelPosition = panelStyle(drag.position, state.wide, drag.fabSize, drag.view);
 
   useEffect(() => {
     store.setWide(getWidePref());
@@ -118,9 +122,9 @@ export function App({ apiBase, getPathname, previewMode }: AppProps) {
   if (state.authError) {
     return (
       <>
-        <Fab open={state.open} hasUnread={false} onToggle={() => store.setOpen(!state.open)} />
+        <Fab open={state.open} hasUnread={false} onToggle={() => store.setOpen(!state.open)} drag={drag} />
         {state.open ? (
-          <div className="panel">
+          <div className="panel" style={panelPosition}>
             <div style={{ padding: 20, fontSize: 13, textAlign: "center" }}>Session expired — sign in again to continue.</div>
           </div>
         ) : null}
@@ -136,6 +140,7 @@ export function App({ apiBase, getPathname, previewMode }: AppProps) {
           user={userRef.current}
           pathname={getPathname()}
           previewMode={previewMode}
+          style={panelPosition}
           onClose={() => store.setOpen(false)}
           onToggleWide={() => {
             const next = !state.wide;
@@ -150,7 +155,7 @@ export function App({ apiBase, getPathname, previewMode }: AppProps) {
           onDownloadArtifact={handleDownloadArtifact}
         />
       ) : null}
-      <Fab open={state.open} hasUnread={state.hasUnread} onToggle={() => store.setOpen(!state.open)} />
+      <Fab open={state.open} hasUnread={state.hasUnread} onToggle={() => store.setOpen(!state.open)} drag={drag} />
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import type { WidgetState } from "../state/store.js";
 import type { HostUser } from "../state/hostBridge.js";
 import type { ReportArtifactMeta } from "../api/types.js";
@@ -14,6 +14,8 @@ export interface PanelProps {
   user: HostUser | null;
   pathname: string;
   previewMode: boolean;
+  /** Set only once the button has been dragged somewhere else. */
+  style?: CSSProperties;
   onClose: () => void;
   onToggleWide: () => void;
   onNewChat: () => void;
@@ -41,7 +43,7 @@ export function Panel(props: PanelProps) {
   };
 
   return (
-    <div className="panel" data-wide={state.wide} role="dialog" aria-label="Passary Assistant">
+    <div className="panel" data-wide={state.wide} style={props.style} role="dialog" aria-label="Passary Assistant">
       {historyOpen ? (
         <HistoryDrawer onClose={() => setHistoryOpen(false)} />
       ) : (

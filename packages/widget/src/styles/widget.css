@@ -15,6 +15,9 @@
   border-radius: 9999px;
   border: none;
   cursor: pointer;
+  /* Draggable: stop touch drags from scrolling the page instead. */
+  touch-action: none;
+  user-select: none;
   display: flex;
   align-items: center;
   justify-content: center;
